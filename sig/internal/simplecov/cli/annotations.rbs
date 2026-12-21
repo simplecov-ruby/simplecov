@@ -13,6 +13,8 @@ module SimpleCov
 
       TEAMCITY_ESCAPES: Hash[String, String]
 
+      GITHUB_ESCAPES: Hash[String, String]
+
       AZURE_ESCAPES: Hash[String, String]
 
       def self?.issue: (untyped opts) -> String?

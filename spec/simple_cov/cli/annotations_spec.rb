@@ -83,6 +83,13 @@ RSpec.describe SimpleCov::CLI::Annotations, mutant_expression: "SimpleCov::CLI::
     it "emits nothing for no diagnostics" do
       expect(emit("github", [])).to be_empty
     end
+
+    it "escapes the property delimiters in a path" do
+      diagnostics = described_class.diagnostics("odd:name,%\r\n::error::x.rb", [1], :line)
+
+      expect(emit("github", diagnostics))
+        .to eq("::warning file=odd%3Aname%2C%25%0D%0A%3A%3Aerror%3A%3Ax.rb,line=1,endLine=1::Not covered by tests\n")
+    end
   end
 
   describe "gitlab" do

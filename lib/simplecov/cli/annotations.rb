@@ -27,8 +27,10 @@ module SimpleCov
 
       SOURCE = {"name" => "simplecov", "url" => "https://github.com/simplecov-ruby/simplecov"}.freeze
 
-      # TeamCity's service message grammar and Azure's logging command grammar
-      # each reserve a few characters in attribute values.
+      # GitHub's workflow command grammar, TeamCity's service message grammar and
+      # Azure's logging command grammar each reserve a few characters in
+      # attribute values.
+      GITHUB_ESCAPES = {"%" => "%25", "\r" => "%0D", "\n" => "%0A", ":" => "%3A", "," => "%2C"}.freeze
       TEAMCITY_ESCAPES = {"|" => "||", "'" => "|'", "[" => "|[", "]" => "|]", "\n" => "|n", "\r" => "|r"}.freeze
       AZURE_ESCAPES = {"%" => "%AZP25", ";" => "%3B", "]" => "%5D", "\n" => "%0A", "\r" => "%0D"}.freeze
 
@@ -66,7 +68,7 @@ module SimpleCov
 
       def github(stdout, diagnostics)
         diagnostics.each do |diagnostic|
-          stdout.puts("::warning file=#{diagnostic.fetch(:path)},line=#{diagnostic.fetch(:first)}," \
+          stdout.puts("::warning file=#{escape(diagnostic.fetch(:path), GITHUB_ESCAPES)},line=#{diagnostic.fetch(:first)}," \
                       "endLine=#{diagnostic.fetch(:last)}::#{diagnostic.fetch(:message)}")
         end
       end
