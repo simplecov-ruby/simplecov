@@ -12,9 +12,19 @@ updates:
       interval: daily
     cooldown:
       default-days: 7
+    allow:
+      - dependency-type: all
+    groups:
+      gems:
+        update-types: [minor, patch]
+        patterns: ["*"]
   - package-ecosystem: bun
     directory: /html_frontend
     schedule:
       interval: daily
     cooldown:
       default-days: 7
+    groups:
+      html-frontend:
+        update-types: [minor, patch]
+        patterns: ["*"]
