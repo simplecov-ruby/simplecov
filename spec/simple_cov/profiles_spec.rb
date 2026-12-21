@@ -161,7 +161,7 @@ RSpec.describe SimpleCov::Profiles, mutant_expression: ["SimpleCov::Profiles*", 
     end
   end
 
-  describe "the bundled 'test_frameworks' and 'rails' profiles" do
+  describe "the bundled 'test_frameworks', 'rails' and 'root_filter' profiles" do
     skip "requires the default configuration" if ENV["SIMPLECOV_NO_DEFAULTS"]
 
     let(:config_class) do
@@ -236,6 +236,18 @@ RSpec.describe SimpleCov::Profiles, mutant_expression: ["SimpleCov::Profiles*", 
     it "enables subprocess support in the rails profile (covers parallelize forks)" do
       config.load_profile(:rails)
       expect(config.enabled_for_subprocesses?).to be true
+    end
+
+    it "leaves a file under the root out of the root_filter profile" do
+      config.load_profile(:root_filter)
+
+      expect(filtered?(config, "lib/foo.rb")).to be_falsey
+    end
+
+    it "filters a path whose .. segments climb out of the root in the root_filter profile" do
+      config.load_profile(:root_filter)
+
+      expect(filtered?(config, "../../../../etc/passwd")).to be_truthy
     end
   end
 end

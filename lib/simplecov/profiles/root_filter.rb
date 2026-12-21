@@ -2,6 +2,6 @@
 
 SimpleCov.profiles.define "root_filter" do
   skip do |src|
-    src.filename !~ SimpleCov::UselessResultsRemover.root_regex
+    File.expand_path(src.filename) !~ SimpleCov::UselessResultsRemover.root_regex
   end
 end
