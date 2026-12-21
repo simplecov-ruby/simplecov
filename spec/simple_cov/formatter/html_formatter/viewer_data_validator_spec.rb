@@ -211,6 +211,128 @@ RSpec.describe SimpleCov::Formatter::HTMLFormatter::ViewerDataValidator do
     expect { validate }.to raise_error(SimpleCov::CoverageJSON::Error, %(group "App".files must be an array of strings))
   end
 
+  describe "per-file statistics" do
+    let(:file) { data.dig("coverage", "lib/a.rb") }
+
+    %w[lines branches methods].each do |criterion|
+      %W[#{criterion}_covered_percent covered_#{criterion} missed_#{criterion} total_#{criterion}].each do |field|
+        it "accepts a numeric #{field}" do
+          file[field] = 1
+          expect(validate).to equal(data)
+        end
+
+        it "rejects a non-numeric #{field}" do
+          file[field] = %(8" onmouseover="alert(1))
+          expect { validate }
+            .to raise_error(SimpleCov::CoverageJSON::Error, %(coverage entry "lib/a.rb".#{field} must be a numeric))
+        end
+      end
+    end
+
+    it "rejects a non-numeric omitted_lines" do
+      file["omitted_lines"] = "x"
+      expect { validate }
+        .to raise_error(SimpleCov::CoverageJSON::Error, %(coverage entry "lib/a.rb".omitted_lines must be a numeric))
+    end
+  end
+
+  describe "per-file branches" do
+    let(:branch) do
+      {"type" => "then", "start_line" => 1, "end_line" => 1, "coverage" => 1, "inline" => false, "report_line" => 1}
+    end
+
+    def branch_error = %(coverage entry "lib/a.rb".branches must list branches with a type, line numbers, and a hit count)
+
+    before { data.dig("coverage", "lib/a.rb")["branches"] = [branch] }
+
+    it "accepts well-formed branches" do
+      expect(validate).to equal(data)
+    end
+
+    it "accepts an ignored branch" do
+      branch["coverage"] = "ignored"
+      expect(validate).to equal(data)
+    end
+
+    it "rejects branches that are not a list" do
+      data.dig("coverage", "lib/a.rb")["branches"] = "junk"
+      expect { validate }.to raise_error(SimpleCov::CoverageJSON::Error, branch_error)
+    end
+
+    it "rejects a branch that is not an object" do
+      data.dig("coverage", "lib/a.rb")["branches"] = [branch, 1]
+      expect { validate }.to raise_error(SimpleCov::CoverageJSON::Error, branch_error)
+    end
+
+    it "rejects a hit count that is neither a number nor ignored" do
+      branch["coverage"] = "<img src=x onerror=alert(1)>"
+      expect { validate }.to raise_error(SimpleCov::CoverageJSON::Error, branch_error)
+    end
+
+    it "rejects a non-string type" do
+      branch["type"] = 1
+      expect { validate }.to raise_error(SimpleCov::CoverageJSON::Error, branch_error)
+    end
+
+    %w[type coverage].each do |field|
+      it "rejects a branch missing its #{field}" do
+        branch.delete(field)
+        expect { validate }.to raise_error(SimpleCov::CoverageJSON::Error, branch_error)
+      end
+    end
+
+    %w[start_line end_line report_line].each do |field|
+      it "rejects a non-integer #{field}" do
+        branch[field] = "1"
+        expect { validate }.to raise_error(SimpleCov::CoverageJSON::Error, branch_error)
+      end
+    end
+  end
+
+  describe "per-file methods" do
+    let(:method_entry) { {"name" => "A#a", "start_line" => 1, "end_line" => 1, "coverage" => 0} }
+
+    def method_error = %(coverage entry "lib/a.rb".methods must list methods with a name, line numbers, and a hit count)
+
+    before { data.dig("coverage", "lib/a.rb")["methods"] = [method_entry] }
+
+    it "accepts well-formed methods" do
+      expect(validate).to equal(data)
+    end
+
+    it "accepts an ignored method" do
+      method_entry["coverage"] = "ignored"
+      expect(validate).to equal(data)
+    end
+
+    it "rejects methods that are not a list" do
+      data.dig("coverage", "lib/a.rb")["methods"] = {}
+      expect { validate }.to raise_error(SimpleCov::CoverageJSON::Error, method_error)
+    end
+
+    it "rejects a method that is not an object" do
+      data.dig("coverage", "lib/a.rb")["methods"] = [[]]
+      expect { validate }.to raise_error(SimpleCov::CoverageJSON::Error, method_error)
+    end
+
+    it "rejects a hit count that is neither a number nor ignored" do
+      method_entry["coverage"] = "1"
+      expect { validate }.to raise_error(SimpleCov::CoverageJSON::Error, method_error)
+    end
+
+    it "rejects a non-string name" do
+      method_entry["name"] = nil
+      expect { validate }.to raise_error(SimpleCov::CoverageJSON::Error, method_error)
+    end
+
+    %w[start_line end_line].each do |field|
+      it "rejects a non-integer #{field}" do
+        method_entry[field] = 1.5
+        expect { validate }.to raise_error(SimpleCov::CoverageJSON::Error, method_error)
+      end
+    end
+  end
+
   describe "production coverage" do
     let(:production) do
       {
