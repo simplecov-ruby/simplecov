@@ -5,10 +5,18 @@ module SimpleCov
         META_STRINGS: Array[String]
         COVERAGE_FLAGS: Hash[String, String]
         STAT_FIELDS: Array[String]
+        FILE_STAT_FIELDS: Array[String]
+        BRANCH_FIELDS: Hash[String, Class]
+        METHOD_FIELDS: Hash[String, Class]
 
         def self.call: (Hash[String, untyped] data) -> Hash[String, untyped]
         def self.validate_section!: (Hash[String, untyped] data, String key) -> void
         def self.validate_file!: (String filename, untyped file) -> void
+        def self.validate_source!: (String filename, untyped source) -> void
+        def self.validate_file_statistics!: (String filename, Hash[String, untyped] file) -> void
+        def self.validate_entries!: (String filename, Hash[String, untyped] file, String key, Hash[String, Class] fields, String described) -> void
+        def self.entry?: (untyped entry, Hash[String, Class] fields) -> bool
+        def self.hit_count?: (untyped coverage) -> bool
         def self.validate_contexts!: (Hash[String, untyped] data) -> void
         def self.validate_production!: (Hash[String, untyped] data) -> void
         def self.validate_production_file!: (String filename, untyped entry) -> void
