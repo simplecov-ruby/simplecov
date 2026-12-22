@@ -49,6 +49,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `track_tests` records RSpec test ids relative to `SimpleCov.root`, like Minitest test ids and a test file's loading, whichever directory `rspec` runs from. They were relative to the working directory, so running `rspec` from `engines/foo` recorded an example as `spec/b_spec.rb:5` and its spec file's `before(:all)` hooks as `spec/b_spec.rb`, beside the file's loading as `engines/foo/spec/b_spec.rb`. A later merge then dropped the example as a deleted test, since no `spec/b_spec.rb` exists under the root, and `simplecov affected` took its file for one that no longer exists and fell back to the full suite. See [#1322].
 - A process a test forks from parallel_tests' first worker exits at once under `merge_subprocesses`. It inherits the first worker's `TEST_ENV_NUMBER` and pid file, so it took itself for the worker that reports and waited at exit for every other worker, while the test that forked it waited on it. Reported with an exemplary diagnosis and a suggested fix by [@joshuapinter]. See [#1334].
 
+## [1.3.3] - 2026-12-22
+
+### Security
+
+- The HTML report validates each file's statistics in `coverage.json` before rendering them. The viewer writes those values and the branch hit counts into HTML attributes, but only the totals and groups were checked, so a crafted `coverage.json` rendered by `simplecov serve` or `format_from_json` could run script in the report. Per-file statistics must now be numbers, and branch and method entries must have integer line numbers and hit counts. See [GHSA-22cm-mw22-5p4v].
+- The `root_filter` profile compares the expanded path with `SimpleCov.root`. A resultset entry such as `<root>/lib/../../../../etc/passwd` passed the prefix match, so the report read a file outside the project and embedded its contents. See [GHSA-v34c-wjr3-v6v9].
+- `--annotate github` escapes the path in each `::warning` workflow command. A newline in a filename ended the command and let the rest of the name inject new workflow commands into the job log. See [GHSA-4cj5-hmwx-r888].
+
+Thanks to Yanxiang Ma (@Zykis1024) for reporting all three.
+
 ## [1.3.2] - 2026-09-30
 
 ### Fixed
@@ -576,7 +586,8 @@ On a personal note from [@PragTob] thanks to [ruby together](https://rubytogethe
 
 Looking for older changelogs? Please check the [old Changelog](https://github.com/simplecov-ruby/simplecov/blob/main/docs/Changelog.old.md)
 
-[Unreleased]: https://github.com/simplecov-ruby/simplecov/compare/v1.3.2...HEAD
+[Unreleased]: https://github.com/simplecov-ruby/simplecov/compare/v1.3.3...HEAD
+[1.3.3]: https://github.com/simplecov-ruby/simplecov/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/simplecov-ruby/simplecov/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/simplecov-ruby/simplecov/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/simplecov-ruby/simplecov/compare/v1.2.0...v1.3.0
@@ -707,6 +718,9 @@ Looking for older changelogs? Please check the [old Changelog](https://github.co
 [#1335]: https://github.com/simplecov-ruby/simplecov/issues/1335
 [#1339]: https://github.com/simplecov-ruby/simplecov/issues/1339
 [#1348]: https://github.com/simplecov-ruby/simplecov/issues/1348
+[GHSA-22cm-mw22-5p4v]: https://github.com/simplecov-ruby/simplecov/security/advisories/GHSA-22cm-mw22-5p4v
+[GHSA-4cj5-hmwx-r888]: https://github.com/simplecov-ruby/simplecov/security/advisories/GHSA-4cj5-hmwx-r888
+[GHSA-v34c-wjr3-v6v9]: https://github.com/simplecov-ruby/simplecov/security/advisories/GHSA-v34c-wjr3-v6v9
 
 [@adam12]: https://github.com/adam12
 [@alexdeng-mp]: https://github.com/alexdeng-mp
