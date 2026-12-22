@@ -30,6 +30,7 @@ jobs:
           - jruby-10.1
           - '3.4'
           - '4.0'
+          - '4.1'
         include:
           - os: macos-latest
             ruby-version: ruby
