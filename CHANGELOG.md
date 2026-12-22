@@ -1,3 +1,13 @@
+1.3.3 (2026-12-22)
+==================
+
+## Security
+* The HTML report validates each file's statistics in `coverage.json` before rendering them. The viewer writes those values and the branch hit counts into HTML attributes, but only the totals and groups were checked, so a crafted `coverage.json` rendered by `simplecov serve` or `format_from_json` could run script in the report. Per-file statistics must now be numbers, and branch and method entries must have integer line numbers and hit counts. See https://github.com/simplecov-ruby/simplecov/security/advisories/GHSA-22cm-mw22-5p4v.
+* The `root_filter` profile compares the expanded path with `SimpleCov.root`. A resultset entry such as `<root>/lib/../../../../etc/passwd` passed the prefix match, so the report read a file outside the project and embedded its contents. See https://github.com/simplecov-ruby/simplecov/security/advisories/GHSA-v34c-wjr3-v6v9.
+* `--annotate github` escapes the path in each `::warning` workflow command. A newline in a filename ended the command and let the rest of the name inject new workflow commands into the job log. See https://github.com/simplecov-ruby/simplecov/security/advisories/GHSA-4cj5-hmwx-r888.
+
+Thanks to Yanxiang Ma (@Zykis1024) for reporting all three.
+
 1.3.2 (2026-09-30)
 ==================
 
