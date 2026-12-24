@@ -10,11 +10,11 @@ module SimpleCov
 
       def self?.parse_array_string: (untyped str) -> untyped
 
+      def self?.array_values: (untyped str) -> untyped
+
       def self?.parse_element: (untyped node) -> untyped
 
-      def self?.const_path: (Array[untyped] node) -> String
-
-      def self?.literal_text: (Array[untyped] node) -> untyped
+      def self?.const_path: (Prism::ConstantPathNode node) -> String
 
       def self?.unescape_ruby: (untyped raw) -> untyped
 

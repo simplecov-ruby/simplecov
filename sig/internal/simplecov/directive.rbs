@@ -36,6 +36,8 @@ module SimpleCov
 
     def self.comments_in: (untyped lines) -> untyped
 
+    def self.prism_comments: (String source) -> Array[[Integer, Integer, String]]
+
     def initialize: (line_number: untyped, mode: untyped, categories: untyped, inline: untyped) -> void
 
     def disabled?: () -> untyped

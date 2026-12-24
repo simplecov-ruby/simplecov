@@ -251,16 +251,16 @@ RSpec.describe SimpleCov::Directive do
     context "without a line that so much as mentions the gem" do
       let(:plain_source) { ["def foo", "  bar", "end"] }
 
-      before { allow(Ripper).to receive(:lex).and_call_original }
+      before { allow(described_class).to receive(:comments_in).and_call_original }
 
       it "still answers empty ranges" do
         expect(described_class.disabled_ranges(plain_source)).to eq empty_ranges
       end
 
-      it "tokenizes nothing" do
+      it "parses nothing" do
         described_class.disabled_ranges(plain_source)
 
-        expect(Ripper).not_to have_received(:lex)
+        expect(described_class).not_to have_received(:comments_in)
       end
     end
   end
@@ -289,11 +289,34 @@ RSpec.describe SimpleCov::Directive do
     it "reports each comment with the line and column it starts at" do
       lines = ["x = 1 # first\n", "# second\n"]
 
-      expect(described_class.send(:comments_in, lines)).to eq([[1, 6, "# first\n"], [2, 0, "# second\n"]])
+      expect(described_class.send(:comments_in, lines)).to eq([[1, 6, "# first"], [2, 0, "# second"]])
+    end
+
+    it "reads with Prism where it loads", :prism do
+      allow(SimpleCov::RipperFallback).to receive(:comments).and_return([])
+
+      expect(described_class.send(:comments_in, ["x = 1 # c"])).to eq([[1, 6, "# c"]])
+    end
+
+    it "reads with Ripper where Prism cannot load" do
+      allow(SimpleCov::StaticCoverageExtractor).to receive(:prism_loaded?).and_return(false)
+      allow(described_class).to receive(:prism_comments).and_return([])
+
+      expect(described_class.send(:comments_in, ["x = 1 # c"])).to eq([[1, 6, "# c"]])
+    end
+
+    it "reports no `=begin` block" do
+      lines = ["=begin", "simplecov:disable", "=end", "x = 1 # c"]
+
+      expect(described_class.send(:comments_in, lines)).to eq([[4, 6, "# c"]])
+    end
+
+    it "counts the column in bytes, as `inline?` reads it" do
+      expect(described_class.send(:comments_in, ['x = "é" # c'])).to eq([[1, 9, "# c"]])
     end
 
     it "terminates lines that arrive without one, so the line numbers stay put" do
-      expect(described_class.send(:comments_in, ["x = 1", "# c"])).to eq([[2, 0, "# c\n"]])
+      expect(described_class.send(:comments_in, ["x = 1", "# c"])).to eq([[2, 0, "# c"]])
     end
 
     it "finds no comments in source it cannot tokenize" do

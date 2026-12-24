@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require "ripper"
 require_relative "directive/template"
+require_relative "static_coverage_extractor"
 
 module SimpleCov
   # Parses `# simplecov:disable` / `# simplecov:enable` directive comments, in
@@ -16,8 +16,9 @@ module SimpleCov
   # deliberate over-disable, so the typo is visible in the report rather than
   # silently disabling nothing.
   #
-  # Comment extraction goes through `Ripper.lex` so directive markers inside
-  # string literals or heredocs are correctly ignored.
+  # Comment extraction goes through Prism so directive markers inside string
+  # literals or heredocs are correctly ignored, or through `RipperFallback`
+  # where Prism cannot load.
   class Directive
     CATEGORIES = %i[line branch method].freeze
 
@@ -49,8 +50,7 @@ module SimpleCov
     end
 
     # Every directive in the file, in source order. Comments inside string
-    # literals or heredocs are skipped because Ripper.lex doesn't tag them as
-    # :on_comment tokens.
+    # literals or heredocs are skipped because the parser knows them for text.
     def self.directives_in(lines)
       return [] unless source_might_contain_directive?(lines)
 
@@ -60,7 +60,7 @@ module SimpleCov
     end
 
     # Cheap pre-check, so files that obviously can't contain a directive are
-    # never tokenized.
+    # never parsed.
     def self.source_might_contain_directive?(lines)
       lines.any? do |line|
         line.include?("simplecov")
@@ -110,15 +110,21 @@ module SimpleCov
 
     def self.comments_in(lines)
       source = lines.map { |line| line.end_with?("\n") ? line : "#{line}\n" }.join
-      Ripper.lex(source).filter_map do |(line_number, column), type, text|
-        [line_number, column, text] if type.equal?(:on_comment)
-      end
+      StaticCoverageExtractor.prism_loaded? ? prism_comments(source) : RipperFallback.comments(source)
     rescue ArgumentError, EncodingError
       []
     end
 
+    # An `=begin` block is a comment to Prism too, but never holds a directive.
+    def self.prism_comments(source)
+      Prism.parse_comments(source).grep(Prism::InlineComment) do |comment|
+        location = comment.location
+        [location.start_line, location.start_column, location.slice]
+      end
+    end
+
     private_class_method :directives_in, :source_might_contain_directive?,
-      :parse_comment, :parse_categories, :inline?, :comments_in
+      :parse_comment, :parse_categories, :inline?, :comments_in, :prism_comments
 
     def initialize(line_number:, mode:, categories:, inline:)
       @line_number = line_number
