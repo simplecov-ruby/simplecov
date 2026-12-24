@@ -1693,7 +1693,29 @@ RSpec.describe SimpleCov::SourceFile do
 
       it "raises on a literal outside the grammar, naming the node" do
         expect { described_class.parse_array_string("[1.5]") }
-          .to raise_error(ArgumentError, /\Aunexpected element: \[:@float, "1\.5", /)
+          .to raise_error(ArgumentError, /\Aunexpected element: .*1\.5/)
+      end
+
+      it "reads with Prism where it loads", :prism do
+        allow(SimpleCov::RipperFallback).to receive(:array_values).and_return([])
+
+        expect(described_class.parse_array_string("[Foo, :m]")).to eq(["Foo", :m])
+      end
+
+      it "reads with Ripper where Prism cannot load" do
+        allow(SimpleCov::StaticCoverageExtractor).to receive(:prism_loaded?).and_return(false)
+        allow(SimpleCov::RipperFallback).to receive(:array_values).with("[Foo, :m]").and_return([:from_ripper])
+
+        expect(described_class.parse_array_string("[Foo, :m]")).to eq([:from_ripper])
+      end
+
+      it "quotes the source of a literal outside the grammar", :prism do
+        expect { described_class.parse_array_string("[1.5]") }
+          .to raise_error(ArgumentError, 'unexpected element: "1.5"')
+      end
+
+      it "raises on a constant path without a namespace, which Coverage never writes" do
+        expect { described_class.parse_array_string("[::Foo]") }.to raise_error(ArgumentError, /\Aunexpected element: /)
       end
 
       {
@@ -1709,6 +1731,7 @@ RSpec.describe SimpleCov::SourceFile do
         "a deeply nested constant path" => ["[Foo::Bar::Baz, :m]", ["Foo::Bar::Baz", :m]],
         "a negative integer" => ["[-2]", [-2]],
         "a zero" => ["[0]", [0]],
+        "a constant inside an anonymous class" => ["[#<Class:0x1>::Foo, :m]", ["#<Class:0x1>::Foo", :m]],
         "an empty array" => ["[]", []]
       }.each do |description, (input, expected)|
         it "parses #{description}" do

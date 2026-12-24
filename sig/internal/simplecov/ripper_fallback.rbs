@@ -1,0 +1,13 @@
+module SimpleCov
+  module RipperFallback
+    def self?.comments: (String source) -> Array[[Integer, Integer, String]]
+
+    def self?.array_values: (untyped str) -> untyped
+
+    private
+
+    def self?.value: (untyped node) -> untyped
+
+    def self?.literal_text: (untyped node) -> untyped
+  end
+end

@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 module SimpleCov
+  # Only a Ruby that cannot load Prism ever refers to it.
+  autoload :RipperFallback, "#{__dir__}/ripper_fallback"
+
   # Static enumeration of the branches and methods Ruby's `Coverage` library
   # would have reported if a file had been loaded with `branches: true` /
   # `methods: true`. Used by `SimulateCoverage` to backfill data for files
