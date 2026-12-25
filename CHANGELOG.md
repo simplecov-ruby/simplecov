@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-25
+
 ### Added
 
 - `simplecov affected --global PATTERN` declares files whose change runs the full suite, such as configuration or a file of constants every test reads. The option repeats, and patterns are globs relative to the repository root. See [#1316].
@@ -590,7 +592,8 @@ On a personal note from [@PragTob] thanks to [ruby together](https://rubytogethe
 
 Looking for older changelogs? Please check the [old Changelog](https://github.com/simplecov-ruby/simplecov/blob/main/docs/Changelog.old.md)
 
-[Unreleased]: https://github.com/simplecov-ruby/simplecov/compare/v1.3.3...HEAD
+[Unreleased]: https://github.com/simplecov-ruby/simplecov/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/simplecov-ruby/simplecov/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/simplecov-ruby/simplecov/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/simplecov-ruby/simplecov/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/simplecov-ruby/simplecov/compare/v1.3.0...v1.3.1
