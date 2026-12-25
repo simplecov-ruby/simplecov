@@ -13,9 +13,11 @@ module SimpleCov
 
       def build_branches_from: (untyped condition, untyped branches) -> untyped
 
-      def build_branch: (untyped branch_data, untyped hit_count, untyped condition_range) -> (nil | untyped)
+      def build_branch: (untyped branch_data, untyped hit_count, untyped condition_range) -> untyped
 
-      def implicit_else_to_ignore?: (untyped type, untyped branch_range, untyped condition_range) -> (false | untyped)
+      def pattern_match?: (untyped arms) -> bool
+
+      def implicit_else?: (untyped branch_data, untyped condition_range) -> (false | untyped)
 
       def process_skipped: (untyped branches) -> untyped
     end

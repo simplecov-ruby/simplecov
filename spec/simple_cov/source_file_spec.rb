@@ -709,6 +709,56 @@ RSpec.describe SimpleCov::SourceFile do
     end
   end
 
+  # What Ruby 3.4 and 4.1 report for the source.
+  describe "a `case`/`in`" do
+    subject(:branches) { source_file.branches.map { |branch| [branch.type, branch.start_line, branch.coverage] } }
+
+    let(:source_file) do
+      source_file_with({"lines" => [1, nil, 0, nil], "branches" => {[:case, 0, 1, 0, 4, 3] => arms}, "methods" => {}},
+        ["case x\n", "in Integer then 1\n", "in String then 2\n", "end\n"])
+    end
+
+    context "with no `else`" do
+      let(:arms) { {[:in, 1, 2, 16, 2, 17] => 1, [:in, 2, 3, 15, 3, 16] => 0, [:else, 3, 1, 0, 4, 3] => 0} }
+
+      it "leaves out the implicit else, which raises" do
+        expect(branches).to eq [[:in, 2, 1], [:in, 3, 0]]
+      end
+    end
+
+    context "with no `else`, read from a stored resultset" do
+      let(:arms) { {"[:in, 1, 2, 16, 2, 17]" => 1, "[:else, 2, 1, 0, 4, 3]" => 0} }
+
+      it "leaves out the implicit else" do
+        expect(branches).to eq [[:in, 2, 1]]
+      end
+    end
+
+    context "with no `else`, where a test raised NoMatchingPatternError" do
+      let(:arms) { {[:in, 1, 2, 16, 2, 17] => 1, [:else, 2, 1, 0, 4, 3] => 1} }
+
+      it "leaves out the implicit else all the same" do
+        expect(branches).to eq [[:in, 2, 1]]
+      end
+    end
+
+    context "with an `else`" do
+      let(:arms) { {[:in, 1, 2, 16, 2, 17] => 1, [:else, 2, 3, 5, 3, 6] => 0} }
+
+      it "counts it" do
+        expect(branches).to eq [[:in, 2, 1], [:else, 3, 0]]
+      end
+    end
+
+    context "with an empty `else`" do
+      let(:arms) { {[:in, 1, 2, 16, 2, 17] => 1, [:else, 2, 3, 0, 4, 3] => 0} }
+
+      it "counts it, as nothing raises" do
+        expect(branches).to eq [[:in, 2, 1], [:else, 3, 0]]
+      end
+    end
+  end
+
   context "with ignore_branches :implicit_else configured" do
     around do |example|
       previous = SimpleCov.instance_variable_get(:@ignored_branches)&.dup

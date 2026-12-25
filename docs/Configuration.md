@@ -226,7 +226,9 @@ In the HTML report, lines are annotated as `branch_type: hit_count`:
 * `else: 0` — the `else` branch (of an `if` or `case`) was never executed
 
 Even if you don't write an `else` branch, it still shows up: a missed implicit `else` means the `if` condition was
-never false, or no `when` of a `case` matched.
+never false, or no `when` of a `case` matched. The exception is a `case`/`in`: with no `else`, it raises
+`NoMatchingPatternError` when nothing matches, so there is no path for a test to miss, and SimpleCov leaves its implicit
+`else` out. An `else` that you write there counts like any other.
 
 **Is branch coverage strictly better?** No. Branch coverage only concerns itself with conditionals — coverage of
 sequential code is of no interest to it. A file with no conditional logic has no branch data, and SimpleCov reports its
@@ -236,10 +238,10 @@ might account for 50% of your branches.
 #### Ignoring implicit `else` branches
 
 Ruby's `Coverage` library reports an `:else` branch for several constructs even when the source has no literal `else`
-keyword — exhaustive `case/in` pattern matches, `case/when` without an `else` arm, `||=` / `&&=`, and `if` / `unless`
-without an `else`. Those synthetic branches show up as missed and depress the branch-coverage percentage despite there
-being no code to test. If your style relies on exhaustive pattern matching (or you just want `||=` to stop tanking
-coverage), opt out:
+keyword — `case/when` without an `else` arm, `||=` / `&&=`, and `if` / `unless` without an `else`. Those synthetic
+branches show up as missed and depress the branch-coverage percentage despite there being no code to test. (SimpleCov
+always leaves out the one of a `case/in`, which raises instead of carrying on.) If you want `||=` to stop tanking
+coverage, opt out:
 
 ```ruby
 SimpleCov.start do

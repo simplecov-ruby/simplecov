@@ -44,17 +44,29 @@ module SimpleCov
 
       def build_branches_from(condition, branches)
         _condition_type, _condition_id, *condition_range = RubyDataParser.call(condition)
+        arms = branches.transform_keys { |branch_data| RubyDataParser.call(branch_data) }
+        ignore_implicit_else = SimpleCov.ignored_branch?(:implicit_else) || pattern_match?(arms)
 
-        branches.filter_map do |branch_data, hit_count|
-          build_branch(RubyDataParser.call(branch_data), hit_count, condition_range)
+        arms.filter_map do |branch_data, hit_count|
+          next if ignore_implicit_else && implicit_else?(branch_data, condition_range)
+
+          build_branch(branch_data, hit_count, condition_range)
         end
+      end
+
+      # A `case`/`in` with no `else` raises NoMatchingPatternError when nothing
+      # matches, so its implicit else is not a path through the code that a test
+      # could miss, unlike that of a `case`/`when` or an `if`, which carry on in
+      # silence. Ruby reports none for `value => pattern`, which raises the same
+      # way (#1033, #1365).
+      def pattern_match?(arms)
+        arms.any? { |(type), _hit_count| type.equal?(:in) }
       end
 
       # The coverage data hands in `[:then, 4, 6, 6, 6, 10]`, which is
       # [type, id, start_line, start_col, end_line, end_col].
       def build_branch(branch_data, hit_count, condition_range)
-        type, _id, start_line, start_col, end_line, end_col = branch_data
-        return nil if implicit_else_to_ignore?(type, [start_line, start_col, end_line, end_col], condition_range)
+        type, _id, start_line, _start_col, end_line, _end_col = branch_data
 
         Branch.new(
           start_line: start_line,
@@ -71,11 +83,9 @@ module SimpleCov
       # a narrower one. Comparing the full range rather than just `start_line` is
       # what distinguishes a ternary's explicit else on the condition's own line
       # from a postfix `return if cond` (#1033).
-      def implicit_else_to_ignore?(type, branch_range, condition_range)
-        return false unless type.equal?(:else)
-        return false unless SimpleCov.ignored_branch?(:implicit_else)
-
-        branch_range.eql?(condition_range)
+      def implicit_else?(branch_data, condition_range)
+        type, _id, *branch_range = branch_data
+        type.equal?(:else) && branch_range.eql?(condition_range)
       end
 
       # A non-inline branch's source range starts on its arm body, but
