@@ -11,7 +11,7 @@ module SimpleCov
   # The contract is `track(id) { }`: attribute the source lines the block
   # executed to `id`, or abstain (`recorded_map` nil), never guess. How the
   # lines are obtained is this class's private business. Today's engine diffs
-  # `Coverage.peek_result` snapshots, with OneLiners' counts of the one-line
+  # `Coverage.peek_result` snapshots, with OneLiners' note of the one-line
   # method calls that line coverage misses, and attributes lines whose count
   # grew. If Ruby's Coverage grows native contexts, the engine is what gets
   # replaced, and the contract and everything downstream stay.
@@ -30,6 +30,10 @@ module SimpleCov
     # a test file loading rather than a test running.
     Segment = Struct.new(:id, :opening, :loading)
     private_constant :Segment
+
+    # Coverage's peek at a moment, and OneLiners' mark of the same one.
+    Snapshot = Struct.new(:coverage, :mark)
+    private_constant :Snapshot
 
     # `defined_tests` answers every test the process defined, as pairs of its
     # id and a name telling it apart from other tests under that id.
@@ -124,7 +128,7 @@ module SimpleCov
       @map
     end
 
-    # Starts counting calls to the one-line methods of the files compiled from
+    # Starts noting calls to the one-line methods of the files compiled from
     # now on, which line coverage misses.
     def watch_one_liners
       @one_liners.start
@@ -132,8 +136,17 @@ module SimpleCov
 
     private
 
-    def peek
-      @one_liners.add_to(Coverage.peek_result)
+    def peek(coverage = Coverage.peek_result)
+      Snapshot.new(coverage, @one_liners.mark)
+    end
+
+    # The lines that ran between two snapshots, the closing one just taken. A
+    # test file `loading` keeps nothing of a file it loaded, which its opening
+    # snapshot does not have.
+    def grown(opening, closing, loading:)
+      changed = @delta.call(opening.coverage, closing.coverage, loading: loading)
+      files = loading ? opening.coverage : closing.coverage
+      @one_liners.add_called(changed, opening.mark, files)
     end
 
     # Same-thread reentrancy is fine, since a line the inner test executed was
@@ -167,7 +180,7 @@ module SimpleCov
     # needs no clearing: the next track to find the depth back at zero takes
     # ownership itself.
     def settle(id, nested_opening)
-      @map.record(id, @delta.call(nested_opening, peek)) if nested_opening && !@poisoned
+      @map.record(id, grown(nested_opening, peek, loading: false)) if nested_opening && !@poisoned
     ensure
       @lock.synchronize { @depth -= 1 }
     end
@@ -205,13 +218,13 @@ module SimpleCov
       return unless segment
 
       id = segment.id
-      @map.record(id, @delta.call(segment.opening, closing, loading: segment.loading)) if id
+      @map.record(id, grown(segment.opening, closing, loading: segment.loading)) if id
     end
 
     def flush_segment(closing)
       return unless @segment
 
-      close_segment(closing ? @one_liners.add_to(closing) : peek)
+      close_segment(closing ? peek(closing) : peek)
       @segment = nil
     end
 

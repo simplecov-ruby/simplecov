@@ -2,8 +2,9 @@
 
 module SimpleCov
   class TestTracker
-    # Finds in-root lines whose line or one-line method counts grew between
-    # coverage snapshots. A native contexts engine would replace this class.
+    # The peek-diff arithmetic behind the tracker: which in-root lines grew
+    # between two coverage snapshots. This is the part a native
+    # `Coverage.supported?(:contexts)` engine would replace outright.
     class Delta
       ONE_BIT = "1".ord
 
@@ -31,9 +32,6 @@ module SimpleCov
 
           bitmap = line_delta(lines_in(before[path]), lines)
           bitmap = own_lines(path, bitmap, lines) unless before.key?(path)
-          if file_coverage.instance_of?(Hash)
-            bitmap |= one_liner_delta(before.dig(path, :one_liners) || OneLiners::UNCALLED, file_coverage.fetch(:one_liners, OneLiners::UNCALLED))
-          end
           changed[path] = bitmap unless bitmap.zero?
         end
         changed
@@ -58,17 +56,6 @@ module SimpleCov
         (0...mask.bit_length).sum do |index|
           count = lines.fetch(index) #: Integer
           (mask[index].equal?(1) && count > 1) ? 1 << index : 0
-        end
-      end
-
-      # The lines of the one-line methods called since `before`, as OneLiners
-      # counts them. Counts are copied only when a call changes them, so an
-      # untouched file's are the very same Hash.
-      def one_liner_delta(before_counts, after_counts)
-        return 0 if after_counts.equal?(before_counts)
-
-        after_counts.sum do |line, count|
-          (count > before_counts.fetch(line, 0)) ? 1 << (line - 1) : 0
         end
       end
 
