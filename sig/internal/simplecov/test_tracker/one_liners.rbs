@@ -1,10 +1,15 @@
 module SimpleCov
   class TestTracker
     class OneLiners
-      UNCALLED: Hash[Integer, Integer]
+      class Span < ::Struct[untyped]
+        attr_accessor called: Hash[String, Integer]
+        attr_accessor following: Span?
+
+        def self.new: (Hash[String, Integer] called) -> Span
+      end
 
       @root_regex: Regexp
-      @counts: Hash[String, Hash[Integer, Integer]]
+      @span: Span
       @watches: Array[TracePoint]
       @compiled: TracePoint?
 
@@ -14,15 +19,19 @@ module SimpleCov
 
       def stop: () -> void
 
-      def add_to: (Hash[String, untyped] snapshot) -> Hash[String, untyped]
+      def mark: () -> Span
+
+      def add_called: (Hash[String, Integer] changed, Span? span, Hash[String, untyped] files) -> Hash[String, Integer]
 
       private
 
+      def new_span: () -> Span
+
       def watch: (RubyVM::InstructionSequence iseq) -> void
 
-      def called: (String path, Integer line) -> Integer
+      def note_call: (String path, Integer line) -> Integer
 
-      def each_unseen_one_liner: (RubyVM::InstructionSequence iseq) { (RubyVM::InstructionSequence, Integer) -> void } -> void
+      def each_unseen_one_liner: (RubyVM::InstructionSequence iseq) { (RubyVM::InstructionSequence) -> void } -> void
     end
   end
 end

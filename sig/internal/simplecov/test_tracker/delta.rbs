@@ -19,8 +19,6 @@ module SimpleCov
 
       def called: (Integer mask, Array[Integer?] lines) -> Integer
 
-      def one_liner_delta: (Hash[Integer, Integer] before_counts, Hash[Integer, Integer] after_counts) -> Integer
-
       def lines_in: (untyped file_coverage) -> Array[Integer?]?
 
       def line_delta: (Array[Integer?]? before_lines, Array[Integer?] after_lines) -> Integer

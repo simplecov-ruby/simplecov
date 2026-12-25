@@ -1090,11 +1090,11 @@ RSpec.describe SimpleCov::TestTracker do
 
     let(:dir) { Dir.mktmpdir }
     let(:path) { File.join(dir, "widget.rb") }
-    let(:peek) { {path => {lines: [1, 1, nil]}}.freeze }
+    let(:peek) { {path => {lines: [1, 1, 1, nil]}}.freeze }
 
     before do
       stub_const("TrackedWidget", Class.new)
-      File.write(path, "class TrackedWidget\n  def label = :widget\nend\n")
+      File.write(path, "class TrackedWidget\n  def label = :widget\n  def name = :name\nend\n")
       watching
       allow(Coverage).to receive(:peek_result).and_return(peek)
       load path
@@ -1109,6 +1109,50 @@ RSpec.describe SimpleCov::TestTracker do
       watching.track("spec/widget_spec.rb:1") { TrackedWidget.new.label }
 
       expect(watching.recorded_map(closing: peek).covering(path, 2)).to eq(["spec/widget_spec.rb:1"])
+    end
+
+    context "with a nested test" do
+      before do
+        watching.track("spec/widget_spec.rb:1") do
+          TrackedWidget.new.label
+          watching.track("spec/widget_spec.rb:2") { TrackedWidget.new.name }
+        end
+      end
+
+      it "credits it with only the calls made inside it" do
+        map = watching.recorded_map(closing: peek)
+
+        expect([map.covering(path, 2), map.covering(path, 3)])
+          .to eq([["spec/widget_spec.rb:1"], ["spec/widget_spec.rb:1", "spec/widget_spec.rb:2"]])
+      end
+    end
+
+    it "credits a nested test with a method it called in a file it loaded itself" do
+      allow(Coverage).to receive(:peek_result).and_return({}, {}, peek)
+      watching.track("spec/widget_spec.rb:1") do
+        watching.track("spec/widget_spec.rb:2") { TrackedWidget.new.label }
+      end
+
+      expect(watching.map.covering(path, 2)).to eq(["spec/widget_spec.rb:2"])
+    end
+
+    context "with a test file loading" do
+      let(:test_file) { File.join(SimpleCov.root, "spec/widget_spec.rb") }
+
+      it "credits it with a method it called in a file loaded before it" do
+        watching.test_file_loading(test_file)
+        TrackedWidget.new.label
+
+        expect(watching.recorded_map(closing: peek).covering(path, 2)).to eq(["spec/widget_spec.rb"])
+      end
+
+      it "does not credit it with a method it called in a file it loaded itself" do
+        allow(Coverage).to receive(:peek_result).and_return({})
+        watching.test_file_loading(test_file)
+        TrackedWidget.new.label
+
+        expect(watching.recorded_map(closing: peek).covering(path, 2)).to be_empty
+      end
     end
 
     it "does not credit a test with a call made before it began" do
@@ -1660,11 +1704,7 @@ RSpec.describe SimpleCov::TestTracker do
 
     let(:walker) { described_class.new(root_regex: /\A#{Regexp.escape("/app")}/) }
 
-    def lines(counts, one_liners: nil)
-      coverage = {lines: counts}
-      coverage[:one_liners] = one_liners if one_liners
-      coverage
-    end
+    def lines(counts) = {lines: counts}
 
     it "sets a bit for each line whose count grew, lowest line as the lowest bit" do
       before = {"/app/a.rb" => lines([1, 0, nil, 2])}
@@ -1673,58 +1713,10 @@ RSpec.describe SimpleCov::TestTracker do
       expect(delta.call(before, after)).to eq("/app/a.rb" => 0b1010)
     end
 
-    it "leaves out a file whose line and one-liner counts did not grow" do
-      unchanged = {"/app/a.rb" => lines([1, 2, 3], one_liners: {2 => 1})}
+    it "leaves out a file no line of which grew" do
+      unchanged = {"/app/a.rb" => lines([1, 2, 3])}
 
       expect(delta.call(unchanged, unchanged)).to eq({})
-    end
-
-    it "sets the source line of a called one-line method whose line count stood still" do
-      before = {"/app/a.rb" => lines([1, 1, 1], one_liners: {3 => 1})}
-      after = {"/app/a.rb" => lines([1, 1, 1], one_liners: {3 => 2})}
-
-      expect(delta.call(before, after)).to eq("/app/a.rb" => 0b100)
-    end
-
-    it "attributes a one-line method first seen after it was called" do
-      before = {"/app/a.rb" => lines([1, 1])}
-      after = {"/app/a.rb" => lines([1, 1], one_liners: {2 => 1})}
-
-      expect(delta.call(before, after)).to eq("/app/a.rb" => 0b10)
-    end
-
-    it "attributes a one-line method in a file first seen after it was called" do
-      after = {"/app/a.rb" => lines([1, 1], one_liners: {2 => 1})}
-
-      expect(delta.call({}, after)).to eq("/app/a.rb" => 0b11)
-    end
-
-    it "does not attribute a one-line method first seen but not called" do
-      before = {"/app/a.rb" => lines([1, 1])}
-      after = {"/app/a.rb" => lines([1, 1], one_liners: {2 => 0})}
-
-      expect(delta.call(before, after)).to eq({})
-    end
-
-    it "sets the line of a one-line method first called since the other counts of its file" do
-      before = {"/app/a.rb" => lines([1, 1, 1], one_liners: {2 => 1})}
-      after = {"/app/a.rb" => lines([1, 1, 1], one_liners: {2 => 1, 3 => 1})}
-
-      expect(delta.call(before, after)).to eq("/app/a.rb" => 0b100)
-    end
-
-    it "keeps a line claimed by both line and one-liner counters" do
-      before = {"/app/a.rb" => lines([1, 0])}
-      after = {"/app/a.rb" => lines([1, 1], one_liners: {2 => 1})}
-
-      expect(delta.call(before, after)).to eq("/app/a.rb" => 0b10)
-    end
-
-    it "leaves out a one-line method whose call count fell" do
-      before = {"/app/a.rb" => lines([1, 1], one_liners: {2 => 2})}
-      after = {"/app/a.rb" => lines([1, 1], one_liners: {2 => 1})}
-
-      expect(delta.call(before, after)).to eq({})
     end
 
     it "claims every executed line of a file the test loaded itself" do
@@ -1764,16 +1756,6 @@ RSpec.describe SimpleCov::TestTracker do
       walker.call(before, after)
 
       expect(walker).not_to have_received(:grown_bitmap)
-    end
-
-    it "does not sum the one-liner counts of a file nothing touched" do
-      counts = {2 => 1}
-      unchanged = {"/app/a.rb" => lines([1, 2], one_liners: counts)}
-      allow(counts).to receive(:sum).and_call_original
-
-      walker.call(unchanged, unchanged)
-
-      expect(counts).not_to have_received(:sum)
     end
 
     it "walks the lines of a file a test touched" do

@@ -17,10 +17,17 @@ module SimpleCov
 
     class Segment < ::Struct[untyped]
       attr_accessor id: String?
-      attr_accessor opening: Hash[String, untyped]
+      attr_accessor opening: Snapshot
       attr_accessor loading: bool
 
-      def self.new: (String? id, Hash[String, untyped] opening, bool loading) -> Segment
+      def self.new: (String? id, Snapshot opening, bool loading) -> Segment
+    end
+
+    class Snapshot < ::Struct[untyped]
+      attr_accessor coverage: Hash[String, untyped]
+      attr_accessor mark: OneLiners::Span
+
+      def self.new: (Hash[String, untyped] coverage, OneLiners::Span mark) -> Snapshot
     end
 
     attr_reader map: ContextMap
@@ -119,13 +126,15 @@ module SimpleCov
 
     private
 
-    def peek: () -> Hash[String, untyped]
+    def peek: (?Hash[String, untyped] coverage) -> Snapshot
 
-    def begin_track: (String id) -> Hash[String, untyped]?
+    def grown: (Snapshot opening, Snapshot closing, loading: bool) -> Hash[String, Integer]
+
+    def begin_track: (String id) -> Snapshot?
 
     def note_entry: () -> bool
 
-    def settle: (String id, Hash[String, untyped]? entry) -> void
+    def settle: (String id, Snapshot? entry) -> void
 
     def open_segment: (String? id, ?loading: bool) -> void
 
@@ -133,7 +142,7 @@ module SimpleCov
 
     def open_outside_tests: (String? id, ?loading: bool) -> void
 
-    def close_segment: (Hash[String, untyped] closing) -> void
+    def close_segment: (Snapshot closing) -> void
 
     def flush_segment: (Hash[String, untyped]? closing) -> void
 

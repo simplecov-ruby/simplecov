@@ -9,9 +9,14 @@ RSpec.describe SimpleCov::TestTracker::OneLiners, if: defined?(RubyVM::Instructi
   let(:root_regex) { /\A#{Regexp.escape(dir)}/ }
   let(:path) { File.join(dir, "widget.rb") }
   let(:other_path) { File.join(dir, "other.rb") }
-  let(:snapshot) { {path => {lines: [1, 1, 1, 1, 1, nil, 1, 1, nil, 1, nil]}, other_path => {lines: [1]}}.freeze }
+  let(:files) { {path => {lines: [1]}, other_path => {lines: [1]}}.freeze }
 
-  def counts(snapshot) = snapshot.fetch(path).fetch(:one_liners)
+  # The lines `add_called` sets for what the block calls.
+  def called(changed = {}, files: self.files)
+    mark = one_liners.mark
+    yield
+    one_liners.add_called(changed, mark, files)
+  end
 
   def write_widget
     File.write(path, <<~RUBY)
@@ -41,60 +46,66 @@ RSpec.describe SimpleCov::TestTracker::OneLiners, if: defined?(RubyVM::Instructi
     FileUtils.rm_rf(dir)
   end
 
-  describe "#add_to" do
-    it "adds the call counts of a watched file to its coverage, and leaves the others as they were" do
-      2.times { OneLinersWidget.new.label }
-
-      expect(one_liners.add_to(snapshot))
-        .to eq(path => {lines: snapshot.fetch(path).fetch(:lines), one_liners: {2 => 2, 3 => 2}}, other_path => {lines: [1]})
+  describe "#add_called" do
+    it "sets the line of each watched method called since the mark" do
+      expect(called { 2.times { OneLinersWidget.new.label } }).to eq(path => 0b110)
     end
 
     it "leaves out a one-liner whose call fires a line event, a multi-line method, and a block" do
-      OneLinersWidget.new.chained
-      OneLinersWidget.new.multi
-      OneLinersWidget.new.empty
-      OneLinersWidget.new.blank
+      widget = OneLinersWidget.new
 
-      expect(counts(one_liners.add_to(snapshot))).to eq(3 => 2)
+      expect(called { %i[chained multi empty blank].each { |name| widget.public_send(name) } }).to eq(path => 0b100)
     end
 
-    it "keeps the counts a snapshot was given when the method is called again" do
-      OneLinersWidget.new.name
-      taken = one_liners.add_to(snapshot)
-      OneLinersWidget.new.name
-
-      expect([counts(taken), counts(one_liners.add_to(snapshot))]).to eq([{3 => 1}, {3 => 2}])
+    it "keeps the lines and the files already set" do
+      expect(called({path => 0b101, other_path => 0b1}) { OneLinersWidget.new.label })
+        .to eq(path => 0b111, other_path => 0b1)
     end
 
-    it "hands out the same counts again while nothing was called" do
-      OneLinersWidget.new.name
-      taken = one_liners.add_to(snapshot)
+    it "answers the very bitmaps it was given" do
+      changed = {} #: Hash[String, Integer]
 
-      expect(counts(one_liners.add_to(snapshot))).to be(counts(taken))
+      expect(called(changed) { OneLinersWidget.new.name }).to be(changed)
     end
 
-    it "counts every call since the last snapshot in one copy" do
-      2.times { OneLinersWidget.new.name }
-      copy = one_liners.instance_variable_get(:@counts).fetch(path)
-      OneLinersWidget.new.name
-
-      expect(one_liners.instance_variable_get(:@counts).fetch(path)).to be(copy)
+    it "leaves out a file that `files` does not have" do
+      expect(called(files: {other_path => {lines: [1]}}) { OneLinersWidget.new.name }).to eq({})
     end
 
-    it "answers the snapshot itself while nothing watched was called" do
-      expect(one_liners.add_to(snapshot)).to be(snapshot)
-    end
-
-    it "leaves out a watched file the snapshot does not have" do
+    it "leaves out what was called before the mark" do
       OneLinersWidget.new.name
 
-      expect(one_liners.add_to({other_path => {lines: [1]}})).to eq(other_path => {lines: [1]})
+      expect(called { nil }).to eq({})
     end
 
-    it "leaves a file in the lines-only Array form as it is" do
-      OneLinersWidget.new.name
+    it "adds up what was called over the marks taken in between" do
+      calls = [-> { OneLinersWidget.new.name }, -> { one_liners.mark }, -> { OneLinersWidget.new.label }]
 
-      expect(one_liners.add_to({path => [1, 1, 1]})).to eq(path => [1, 1, 1])
+      expect(called { calls.each(&:call) }).to eq(path => 0b110)
+    end
+  end
+
+  it "notes each call once" do
+    called = one_liners.mark.called
+    allow(called).to receive(:[]=)
+    OneLinersWidget.new.name
+
+    expect(called).to have_received(:[]=).once.with(path, 0b100)
+  end
+
+  describe "#mark" do
+    it "answers the same mark while nothing watched was called" do
+      opening = one_liners.mark
+
+      expect(one_liners.mark).to be(opening)
+    end
+
+    it "answers a new one, with no calls, after a call" do
+      opening = one_liners.mark
+      OneLinersWidget.new.name
+      closing = one_liners.mark
+
+      expect([opening.called, opening.following, closing.called]).to match([{path => 0b100}, be(closing), {}])
     end
   end
 
@@ -102,16 +113,13 @@ RSpec.describe SimpleCov::TestTracker::OneLiners, if: defined?(RubyVM::Instructi
     before { one_liners.stop }
 
     it "stops counting the methods it watched" do
-      OneLinersWidget.new.name
-
-      expect(one_liners.add_to(snapshot)).to be(snapshot)
+      expect(called { OneLinersWidget.new.name }).to eq({})
     end
 
     it "stops watching the files compiled after it" do
       load path
-      OneLinersWidget.new.name
 
-      expect(one_liners.add_to(snapshot)).to be(snapshot)
+      expect(called { OneLinersWidget.new.name }).to eq({})
     end
 
     it "does nothing for one that never started" do
@@ -123,9 +131,7 @@ RSpec.describe SimpleCov::TestTracker::OneLiners, if: defined?(RubyVM::Instructi
     let(:root_regex) { %r{\A/nowhere/} }
 
     it "watches none of its methods" do
-      OneLinersWidget.new.label
-
-      expect(one_liners.add_to(snapshot)).to be(snapshot)
+      expect(called { OneLinersWidget.new.label }).to eq({})
     end
   end
 
@@ -136,9 +142,7 @@ RSpec.describe SimpleCov::TestTracker::OneLiners, if: defined?(RubyVM::Instructi
     end
 
     it "watches nothing" do
-      OneLinersWidget.new.label
-
-      expect(one_liners.add_to(snapshot)).to be(snapshot)
+      expect(called { OneLinersWidget.new.label }).to eq({})
     end
   end
 end
