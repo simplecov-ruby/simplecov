@@ -671,8 +671,9 @@ RSpec.describe SimpleCov::StaticCoverageExtractor do
 
     it "synthesizes tuples identical to Ruby's Coverage for every construct" do
       skip "branch coverage unsupported on this Ruby" unless SimpleCov.branch_coverage_supported?
-      # 4.1.0 folds arrays and interpolated strings, and its previews do not.
-      skip "Ruby 4.1 previews fold as 4.0 does" if RUBY_DESCRIPTION.start_with?("ruby 4.1.0preview")
+      # 4.1.0 folds arrays and interpolated strings, and its previews, which
+      # give the same RUBY_VERSION, still fold as 4.0 does.
+      stub_const("RUBY_VERSION", "4.0") if RUBY_DESCRIPTION.start_with?("ruby 4.1.0preview")
 
       expect_every_fixture_to_match_runtime
     end
