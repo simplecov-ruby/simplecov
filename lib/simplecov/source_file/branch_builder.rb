@@ -44,11 +44,10 @@ module SimpleCov
 
       def build_branches_from(condition, branches)
         _condition_type, _condition_id, *condition_range = RubyDataParser.call(condition)
-        arms = branches.transform_keys { |branch_data| RubyDataParser.call(branch_data) }
-        ignore_implicit_else = SimpleCov.ignored_branch?(:implicit_else) || pattern_match?(arms)
 
-        arms.filter_map do |branch_data, hit_count|
-          next if ignore_implicit_else && implicit_else?(branch_data, condition_range)
+        branches.filter_map do |raw_branch_data, hit_count|
+          branch_data = RubyDataParser.call(raw_branch_data)
+          next if implicit_else?(branch_data, condition_range) && ignore_implicit_else?(branches)
 
           build_branch(branch_data, hit_count, condition_range)
         end
@@ -59,8 +58,9 @@ module SimpleCov
       # could miss, unlike that of a `case`/`when` or an `if`, which carry on in
       # silence. Ruby reports none for `value => pattern`, which raises the same
       # way (#1033, #1365).
-      def pattern_match?(arms)
-        arms.any? { |(type), _hit_count| type.equal?(:in) }
+      def ignore_implicit_else?(branches)
+        SimpleCov.ignored_branch?(:implicit_else) ||
+          branches.any? { |arm, _hit_count| RubyDataParser.call(arm).first.equal?(:in) }
       end
 
       # The coverage data hands in `[:then, 4, 6, 6, 6, 10]`, which is
