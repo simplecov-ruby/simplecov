@@ -13,15 +13,21 @@ module SimpleCov
 
       private
 
-      def visit_folded_arms: (Symbol verdict, untyped truthy_arm, untyped falsy_arm) -> void
+      def visit_folded_arms: (untyped predicate, Symbol verdict, untyped truthy_arm, untyped falsy_arm) -> void
 
       def folded_condition: (untyped node) -> Symbol?
+
+      def always_truthy_container?: (untyped node) -> bool
+
+      def discards_arrays?: () -> bool
 
       def foldable?: (untyped node, untyped unwrapped) -> bool
 
       def unwrap_parentheses: (untyped node) -> untyped
 
       def eliminable_when_discarded?: (untyped node) -> bool
+
+      def eliminable_array?: (untyped node) -> bool
 
       def static_container_literal?: (untyped node) -> bool
 
