@@ -1,6 +1,7 @@
 module SimpleCov
   class TestTracker
     @delta: Delta
+    @one_liners: OneLiners
     @granularity: Symbol
     @defined_tests: ^() -> Array[[String, String]]
     @started: Hash[String, Set[String]]
@@ -41,6 +42,8 @@ module SimpleCov
     def dropped_reason: () -> String?
 
     def recorded_map: (?closing: Hash[String, untyped]?) -> ContextMap?
+
+    def watch_one_liners: () -> void
 
     def self.install_framework_hooks: () -> void
 
@@ -115,6 +118,8 @@ module SimpleCov
     end
 
     private
+
+    def peek: () -> Hash[String, untyped]
 
     def begin_track: (String id) -> Hash[String, untyped]?
 

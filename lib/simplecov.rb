@@ -115,7 +115,6 @@ module SimpleCov
       end
 
       start_arguments[:eval] = true if coverage_for_eval_enabled?
-      start_arguments[:methods] = true if track_tests? && method_coverage_supported?
 
       Coverage.start(**start_arguments) unless Coverage.running?
       start_test_tracking
@@ -168,6 +167,7 @@ require_relative "simplecov/test_file_name"
 require_relative "simplecov/test_tracker/constant_watch"
 require_relative "simplecov/test_tracker/method_bodies"
 require_relative "simplecov/test_tracker/delta"
+require_relative "simplecov/test_tracker/one_liners"
 require_relative "simplecov/test_tracker"
 require_relative "simplecov/test_tracker/framework_hooks"
 require_relative "simplecov/test_tracker/accessors"

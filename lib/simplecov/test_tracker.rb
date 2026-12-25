@@ -11,9 +11,10 @@ module SimpleCov
   # The contract is `track(id) { }`: attribute the source lines the block
   # executed to `id`, or abstain (`recorded_map` nil), never guess. How the
   # lines are obtained is this class's private business. Today's engine diffs
-  # `Coverage.peek_result` snapshots and attributes lines whose line or one-line
-  # method count grew. If Ruby's Coverage grows native contexts, the engine is
-  # what gets replaced; the contract and everything downstream stay.
+  # `Coverage.peek_result` snapshots, with OneLiners' counts of the one-line
+  # method calls that line coverage misses, and attributes lines whose count
+  # grew. If Ruby's Coverage grows native contexts, the engine is what gets
+  # replaced, and the contract and everything downstream stay.
   #
   # Two limits are the peek-diff engine's, not the contract's. It needs
   # per-line execution counts, which is why `track_tests` refuses to run under
@@ -45,6 +46,7 @@ module SimpleCov
       # file the process loaded, every gem included, and diffing all of them on
       # every test is the cost that would make tracking unaffordable.
       @delta = Delta.new(root_regex: root_regex)
+      @one_liners = OneLiners.new(root_regex: root_regex)
       @granularity = granularity
       @defined_tests = defined_tests
       @started = {} #: Hash[String, Set[String]]
@@ -122,7 +124,17 @@ module SimpleCov
       @map
     end
 
+    # Starts counting calls to the one-line methods of the files compiled from
+    # now on, which line coverage misses.
+    def watch_one_liners
+      @one_liners.start
+    end
+
     private
+
+    def peek
+      @one_liners.add_to(Coverage.peek_result)
+    end
 
     # Same-thread reentrancy is fine, since a line the inner test executed was
     # executed on the outer test's watch too, but a second thread means
@@ -132,7 +144,7 @@ module SimpleCov
     def begin_track(id)
       outermost = note_entry
       return nil if @poisoned
-      return Coverage.peek_result unless outermost
+      return peek unless outermost
 
       open_segment(id)
       nil
@@ -155,7 +167,7 @@ module SimpleCov
     # needs no clearing: the next track to find the depth back at zero takes
     # ownership itself.
     def settle(id, nested_opening)
-      @map.record(id, @delta.call(nested_opening, Coverage.peek_result)) if nested_opening && !@poisoned
+      @map.record(id, @delta.call(nested_opening, peek)) if nested_opening && !@poisoned
     ensure
       @lock.synchronize { @depth -= 1 }
     end
@@ -169,7 +181,7 @@ module SimpleCov
     def open_segment(id, loading: false)
       return if same_segment?(id, loading)
 
-      boundary = Coverage.peek_result
+      boundary = peek
       close_segment(boundary)
       @segment = Segment.new(id, boundary, loading)
     end
@@ -199,7 +211,7 @@ module SimpleCov
     def flush_segment(closing)
       return unless @segment
 
-      close_segment(closing || Coverage.peek_result)
+      close_segment(closing ? @one_liners.add_to(closing) : peek)
       @segment = nil
     end
 

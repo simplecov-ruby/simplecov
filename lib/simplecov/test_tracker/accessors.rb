@@ -26,7 +26,7 @@ module SimpleCov
         validate_test_tracking!
         return unless track_tests? && test_tracker.nil?
 
-        @test_tracker = TestTracker.new(granularity: track_tests_granularity)
+        @test_tracker = TestTracker.new(granularity: track_tests_granularity).tap(&:watch_one_liners)
         TestTracker.install_framework_hooks
       end
     end
