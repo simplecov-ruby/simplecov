@@ -7,7 +7,7 @@
     "esbuild": "^0.28.2",
     "highlight.js": "^11.13.0",
     "oxlint": "^1.98.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "scripts": {
     "build": "rake assets:compile",
