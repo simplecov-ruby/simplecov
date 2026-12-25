@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Branch coverage no longer counts the implicit `else` of a `case`/`in`, which was missed unless a test raised `NoMatchingPatternError`. When nothing matches, a `case`/`in` with no `else` raises instead of carrying on, so there is no path for a test to miss. Ruby reports no branch for `value => pattern`, which raises the same way. An explicit `else` still counts, and so do the implicit ones of `case`/`when`, `if`, `unless`, `||=`, and `&&=`, unless `ignore :implicit_else` drops them, so a project that turned that on only for pattern matching can turn it off. Branch totals fall, and percentages mostly rise. Reported by [@nevans]. See [#1365].
 - `# simplecov:disable` comments and the branch and method keys of a stored resultset are read with Prism instead of Ripper, which takes about half the time for the keys and a small fraction of it for the comments. SimpleCov also no longer needs Ruby's `ripper` library to load, which not every Ruby provides. Only a Ruby that cannot load Prism (JRuby on Windows) still falls back to Ripper.
 - SimpleCov depends on the `prism` gem, version 1.5 or later, including 2. Ruby 3.4 and 4.0 ship Prism as a default gem, so nothing new installs there, but Ruby 4.1 ships it as a bundled gem, which a bundle can load only when something in it depends on Prism. Without it, a project's bundle on Ruby 4.1 silently lost what needs Prism: static branch and method coverage for files the suite never loaded, telling a newly loaded file's load-time lines from its method bodies under `track_tests`, and narrowing `simplecov affected` to the changed methods. Prism still loads lazily, so a Ruby that cannot load it (JRuby on Windows) keeps working without those features. See [#1335].
 - The HTML report keeps a test file's own loading apart from its tests. The tests panel lists the files whose loading ran a line under their own note, and a line only loading ran counts as covered outside tests in the source view and the file list, like other load-time code. See [#1316].
@@ -720,6 +721,7 @@ Looking for older changelogs? Please check the [old Changelog](https://github.co
 [#1335]: https://github.com/simplecov-ruby/simplecov/issues/1335
 [#1339]: https://github.com/simplecov-ruby/simplecov/issues/1339
 [#1348]: https://github.com/simplecov-ruby/simplecov/issues/1348
+[#1365]: https://github.com/simplecov-ruby/simplecov/issues/1365
 [GHSA-22cm-mw22-5p4v]: https://github.com/simplecov-ruby/simplecov/security/advisories/GHSA-22cm-mw22-5p4v
 [GHSA-4cj5-hmwx-r888]: https://github.com/simplecov-ruby/simplecov/security/advisories/GHSA-4cj5-hmwx-r888
 [GHSA-v34c-wjr3-v6v9]: https://github.com/simplecov-ruby/simplecov/security/advisories/GHSA-v34c-wjr3-v6v9
@@ -743,6 +745,7 @@ Looking for older changelogs? Please check the [old Changelog](https://github.co
 [@mame]: https://github.com/mame
 [@mikhliuk-k]: https://github.com/mikhliuk-k
 [@MSP-Greg]: https://github.com/MSP-Greg
+[@nevans]: https://github.com/nevans
 [@odlp]: https://github.com/odlp
 [@petertellgren]: https://github.com/petertellgren
 [@philipritchey]: https://github.com/philipritchey
