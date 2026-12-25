@@ -11,6 +11,7 @@ on:
       - "Perf"
       - "stable"
       - "typecheck"
+      - "Rebuild assets"
     types: [completed]
   pull_request_review:
     types: [submitted]
@@ -32,6 +33,8 @@ jobs:
       pull-requests: read
       statuses: read
     env:
+      # The compiled assets, which the Rebuild assets workflow pushes
+      ASSETS: '^lib/simplecov/formatter/html_formatter/public/index\.html$'
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       JOB: ${{ github.job }}
@@ -39,7 +42,7 @@ jobs:
       MERGE_TOKEN: ${{ secrets.DEPENDABOT_MERGE_TOKEN }}
       SHA: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
     steps:
-    - name: Merge if Dependabot made every commit, no update is major, and every check passed
+    - name: Merge if Dependabot made every commit but the rebuilt assets, no update is major, and every check passed
       run: |
         pr=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" \
           --jq '[.[] | select(.state == "open" and .head.sha == env.SHA and .user.login == "dependabot[bot]")][0].number // empty')
@@ -49,12 +52,17 @@ jobs:
         fi
         echo "Pull request #$pr"
 
-        commits=$(gh api --paginate "repos/$GH_REPO/pulls/$pr/commits?per_page=100" \
-          --jq '.[] | "\(.author.login // "") \(.commit.verification.verified)"')
-        if grep -qv '^dependabot\[bot\] true$' <<< "$commits"; then
-          echo "::notice::Not merging: the pull request has commits that Dependabot did not make"
-          exit 0
-        fi
+        others=$(gh api --paginate "repos/$GH_REPO/pulls/$pr/commits?per_page=100" \
+          --jq '.[] | select(.author.login != "dependabot[bot]" or (.commit.verification.verified | not)) | .sha')
+        # Anyone else's commit may change only the compiled assets: a check fails unless they match a build of their source
+        for sha in $others; do
+          files=$(gh api --paginate "repos/$GH_REPO/commits/$sha?per_page=100" \
+            --jq '.files[] | .filename, (.previous_filename // empty)')
+          if [ -z "$files" ] || grep -qvE "$ASSETS" <<< "$files"; then
+            echo "::notice::Not merging: $sha is not Dependabot's, and changes more than the compiled assets"
+            exit 0
+          fi
+        done
         messages=$(gh api --paginate "repos/$GH_REPO/pulls/$pr/commits?per_page=100" --jq '.[].commit.message')
         types=$(sed -n 's/^ *update-type: *//p' <<< "$messages" | sort -u)
         # An update to a version requirement, such as "Update rubocop requirement from ~> 1.92.0 to ~> 1.93.0", has no

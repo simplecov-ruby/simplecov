@@ -1,0 +1,102 @@
+# Dependabot can bump a dependency of the compiled assets, but can't build
+# them, so the check that they're up to date fails on its pull requests.
+# This builds them and pushes them to the pull request, which starts every
+# check again.
+#
+# The bumped dependencies' code runs only in the build job, which can only
+# read and never sees the token. The push job runs none of it: it takes the
+# compiled files, and commits nothing outside ASSETS.
+#
+# It runs on pull_request, not pull_request_target, which GitHub blocks by
+# default in public repositories. Dependabot's runs see Dependabot secrets,
+# and the run its push starts sees Actions secrets, so the token has to be
+# both. (A push with the workflow's own token would start no checks.)
+name: Rebuild assets
+
+on:
+  pull_request:
+    paths:
+      - "html_frontend/package.json"
+      - "html_frontend/bun.lock"
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  ASSETS: lib/simplecov/formatter/html_formatter/public/index.html
+
+jobs:
+  build:
+    name: Build assets
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.collect.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: ruby/setup-ruby@v1.349.0
+        with:
+          ruby-version: ruby
+          bundler-cache: true
+      - run: bun install --frozen-lockfile
+        working-directory: html_frontend
+      # A bump that breaks the frontend's tests gets no rebuilt assets
+      - run: bun test
+        working-directory: html_frontend
+      - run: bundle exec rake assets:compile
+      - name: Collect the assets if they changed
+        id: collect
+        run: |
+          if [ -z "$(git status --porcelain -- "$ASSETS")" ]; then exit 0; fi
+          mkdir -p "$RUNNER_TEMP/assets/$(dirname "$ASSETS")"
+          cp -R "$ASSETS" "$RUNNER_TEMP/assets/$ASSETS"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7.0.2
+        if: steps.collect.outputs.changed == 'true'
+        with:
+          name: rebuilt-assets
+          path: ${{ runner.temp }}/assets
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  push:
+    name: Push assets
+    needs: build
+    if: needs.build.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      # Outside the checkout, so only ASSETS can reach the commit
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: rebuilt-assets
+          path: ${{ runner.temp }}/assets
+      - name: Push the rebuilt assets
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          TOKEN: ${{ secrets.DEPENDABOT_MERGE_TOKEN }}
+        run: |
+          rm -rf "$ASSETS"
+          cp -R "$RUNNER_TEMP/assets/$ASSETS" "$ASSETS"
+          git add -A -- "$ASSETS"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Rebuild the compiled assets for the updated dependencies"
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${HEAD_REF}"
