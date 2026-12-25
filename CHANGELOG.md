@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A file no test loaded no longer reports branches that Ruby 4.1 leaves out. Since 4.1, Ruby compiles `if [a]` and `if "#{a}"` without a branch, as it does for other conditions that are always true, so SimpleCov counted two branches there that loading the file would not have reported.
 - A file with a baseline entry is exempt from the per-file minimum and the per-file missed cap under `oneshot_line` coverage too. The baseline records line floors under `line`, but the exemption looked them up under `oneshot_line`, found none, and failed the file against the per-file standard it was meant to be exempt from. See [#1339].
 - `simplecov patch` scores a changed file whose path contains a space. git ends such a path in the diff header with a tab, which was read as part of the name, so the file matched no report entry and was left out silently, letting a `--minimum` gate pass without scoring it. See [#1348].
 - `simplecov affected` falls back to the full suite when `test_helper.rb` changes. Its name matched Minitest's `test_*.rb` convention, so it was taken for a test file and selected to run alone, which runs no tests. See [#1316].

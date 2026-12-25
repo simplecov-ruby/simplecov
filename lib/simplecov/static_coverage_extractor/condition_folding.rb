@@ -11,9 +11,9 @@ module SimpleCov
       # The literals that fold. `while` / `until` do NOT fold (`while true` is a
       # real branch), so only the if-like visitors consult this. Regexp and
       # Range literals are excluded on purpose: as conditions they mean
-      # `=~ $_` / flip-flop, which Coverage does branch on. `[]`, `{}`,
-      # interpolated strings, and `__FILE__` do not fold either, and `->` folds
-      # while a `lambda` call does not: a method named `lambda` proves nothing.
+      # `=~ $_` / flip-flop, which Coverage does branch on. `{}` and `__FILE__`
+      # do not fold either, and `->` folds while a `lambda` call does not: a
+      # method named `lambda` proves nothing.
       STATIC_CONDITION_TYPES = [
         Prism::IntegerNode, Prism::FloatNode, Prism::RationalNode,
         Prism::ImaginaryNode, Prism::SymbolNode, Prism::StringNode,
@@ -47,8 +47,11 @@ module SimpleCov
 
       private
 
-      # `visit` is nil-safe, so a missing arm just visits nothing.
-      def visit_folded_arms(verdict, truthy_arm, falsy_arm)
+      # `visit` is nil-safe, so a missing arm just visits nothing. A folded array
+      # or interpolated string still runs what it holds, so a branch in there is
+      # real.
+      def visit_folded_arms(predicate, verdict, truthy_arm, falsy_arm)
+        visit(predicate) if always_truthy_container?(predicate)
         visit(verdict.equal?(:truthy) ? truthy_arm : falsy_arm)
       end
 
@@ -60,10 +63,28 @@ module SimpleCov
       # never folds, and `||` / `&&` constant-propagation diverges across Ruby
       # versions, so matching it would trade a rare gain for real risk.
       def folded_condition(node)
+        return :truthy if always_truthy_container?(node)
+
         unwrapped = unwrap_parentheses(node)
         return nil unless foldable?(node, unwrapped)
 
         (FALSY_CONDITION_TYPES.any? { |type| unwrapped.instance_of?(type) }) ? :falsy : :truthy
+      end
+
+      # Ruby 4.1 folds an array or an interpolated string that is the whole
+      # condition (`if [a]`, `if "#{a}"`), whatever it holds, unless a splat
+      # makes the array's size unknown. Parentheses shield both.
+      def always_truthy_container?(node)
+        return false unless discards_arrays?
+        return true if node.instance_of?(Prism::InterpolatedStringNode)
+
+        node.instance_of?(Prism::ArrayNode) && node.elements.none? { |element| element.instance_of?(Prism::SplatNode) }
+      end
+
+      # Since 4.1, Ruby builds no array whose value goes unused, and only runs
+      # its elements: https://github.com/ruby/ruby/commit/e7150c69d4
+      def discards_arrays?
+        RUBY_VERSION >= "4.1"
       end
 
       # `unwrapped` differing from `node` is what says parentheses were seen
@@ -97,12 +118,19 @@ module SimpleCov
       def eliminable_when_discarded?(node)
         return true if static_container_literal?(node)
         return true if ELIMINABLE_READ_TYPES.any? { |type| node.instance_of?(type) }
+        return true if eliminable_array?(node)
 
         return false unless node.instance_of?(Prism::ParenthesesNode)
 
         body = node.body
         body.instance_of?(Prism::StatementsNode) &&
           body.body.all? { |statement| eliminable_when_discarded?(statement) }
+      end
+
+      def eliminable_array?(node)
+        return false unless discards_arrays? && node.instance_of?(Prism::ArrayNode)
+
+        node.elements.all? { |element| eliminable_when_discarded?(element) }
       end
 
       def static_container_literal?(node)

@@ -230,6 +230,57 @@ RSpec.describe SimpleCov::StaticCoverageExtractor do
       expect(arms.keys.map(&:first)).to contain_exactly(:then, :else)
     end
 
+    context "with an array or an interpolated string for a condition" do
+      let(:whole_conditions) { ["[]", "[a]", "[foo(1)]", "\"\#{a}\"", '"a" "b"'] }
+      let(:discarded_arrays) { ["([@a]; 2)", "([1, [self, :s]]; 2)"] }
+      let(:kept) { ["[*a]", "[1, *a]", "([a])", "(\"\#{a}\")", "([foo(1)]; 2)", "([@a, foo(1)]; 2)", "{a: 1}"] }
+
+      def kinds(conditions)
+        conditions.map { |condition| condition_kinds("if #{condition}\n  x\nend\n") }
+      end
+
+      it "emits no branch since Ruby 4.1" do
+        stub_const("RUBY_VERSION", "4.1")
+
+        expect(kinds(whole_conditions + discarded_arrays)).to all(be_empty)
+      end
+
+      it "emits no branch on later Rubies either" do
+        stub_const("RUBY_VERSION", "4.2.1")
+
+        expect(kinds(whole_conditions + discarded_arrays)).to all(be_empty)
+      end
+
+      it "keeps the branch before Ruby 4.1" do
+        stub_const("RUBY_VERSION", "4.0.10")
+
+        expect(kinds(whole_conditions + discarded_arrays)).to all(eq([:if]))
+      end
+
+      it "keeps the branch for a splat, parentheses, a call or a hash on Ruby 4.1" do
+        stub_const("RUBY_VERSION", "4.1")
+
+        expect(kinds(kept)).to all(eq([:if]))
+      end
+
+      it "keeps a branch inside the condition, which still runs" do
+        stub_const("RUBY_VERSION", "4.1")
+        branches = static_branches("if [a ? 1 : 2]\n  x\nend\nunless \"\#{b&.c}\"\n  y\nend\n")
+
+        expect(branches.keys.map(&:first)).to eq([:if, :"&."])
+      end
+
+      it "drops a branch inside a lambda, which is never built" do
+        expect(condition_kinds("if -> { a ? 1 : 2 }\n  x\nend\n")).to be_empty
+      end
+
+      it "drops the arm that never runs" do
+        stub_const("RUBY_VERSION", "4.1")
+
+        expect(condition_kinds("if [a]\n  x\nelse\n  b ? 1 : 2\nend\nunless [a]\n  b ? 1 : 2\nend\n")).to be_empty
+      end
+    end
+
     context "with a constant-folded condition" do
       let(:paren_trio) { ["if (nil)\n  x\nend\n", "if (\"x\")\n  a\nend\n", "if (-> { x })\n  a\nend\n"] }
       let(:eliminable_sequences) do
@@ -237,7 +288,7 @@ RSpec.describe SimpleCov::StaticCoverageExtractor do
       end
       let(:uneliminable_sequences) do
         ["if (a; 2)\n  x\nend\n", "if (x = 5; 2)\n  x\nend\n",
-          "if ([a]; 2)\n  x\nend\n", "if ({a: b}; 2)\n  x\nend\n"]
+          "if ([foo(1)]; 2)\n  x\nend\n", "if ({a: b}; 2)\n  x\nend\n"]
       end
       let(:eliminable_read_sequences) do
         ["if (@x; 2)\n  a\nend\n", "if ([1]; 2)\n  a\nend\n",
@@ -466,7 +517,7 @@ RSpec.describe SimpleCov::StaticCoverageExtractor do
       end
 
       it "answers nothing for a condition that does not fold" do
-        sources = ["foo", "!true", "/re/", "[]"]
+        sources = ["foo", "!true", "/re/", "{}"]
 
         expect(predicates(:folded_condition, sources)).to all(be_nil)
       end
@@ -573,6 +624,19 @@ RSpec.describe SimpleCov::StaticCoverageExtractor do
         "seq_self" => "def fx(a)\n  if (self; 2)\n    :a\n  end\nend\n",
         "seq_array_self" => "def fx(a)\n  if ([self]; 2)\n    :a\n  end\nend\n",
         "seq_call_array" => "def fx(a)\n  if ([foo]; 2)\n    :a\n  end\nend\n",
+        "array_empty" => "def fx(a)\n  if []\n    :a\n  end\nend\n",
+        "array_call" => "def fx(a)\n  if [foo]\n    :a\n  else\n    a ? 1 : 2\n  end\nend\n",
+        "array_unless" => "def fx(a)\n  unless [a]\n    :a\n  end\nend\n",
+        "array_splat" => "def fx(a)\n  if [1, *a]\n    :a\n  end\nend\n",
+        "array_paren" => "def fx(a)\n  if ([a])\n    :a\n  end\nend\n",
+        "array_nested_branch" => "def fx(a)\n  if [a ? 1 : 2]\n    :a\n  end\nend\n",
+        "array_nested_lambda" => "def fx(a)\n  if [-> { a ? 1 : 2 }]\n    :a\n  end\nend\n",
+        "array_elsif" => "def fx(a)\n  if a\n    1\n  elsif [a]\n    2\n  else\n    3\n  end\nend\n",
+        "array_while" => "def fx(a)\n  while [a]\n    a\n  end\nend\n",
+        "interpolated" => "def fx(a)\n  if \"\#{a}\"\n    :a\n  end\nend\n",
+        "interpolated_nested_branch" => "def fx(a)\n  if \"\#{a ? 1 : 2}\"\n    :a\n  end\nend\n",
+        "interpolated_paren" => "def fx(a)\n  if (\"\#{a}\")\n    :a\n  end\nend\n",
+        "seq_nested_array" => "def fx(a)\n  if ([1, [a, self]]; 2)\n    :a\n  end\nend\n",
         "seq_empty_paren" => "def fx(a)\n  if ()\n    :a\n  end\nend\n",
         "do_while" => "def fx(a)\n  begin\n    a\n  end while a\nend\n",
         "do_until" => "def fx(a)\n  begin\n    a\n  end until a\nend\n",
@@ -607,6 +671,8 @@ RSpec.describe SimpleCov::StaticCoverageExtractor do
 
     it "synthesizes tuples identical to Ruby's Coverage for every construct" do
       skip "branch coverage unsupported on this Ruby" unless SimpleCov.branch_coverage_supported?
+      # 4.1.0 folds arrays and interpolated strings, and its previews do not.
+      skip "Ruby 4.1 previews fold as 4.0 does" if RUBY_DESCRIPTION.start_with?("ruby 4.1.0preview")
 
       expect_every_fixture_to_match_runtime
     end

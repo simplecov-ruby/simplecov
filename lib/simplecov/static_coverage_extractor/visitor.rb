@@ -42,7 +42,7 @@ module SimpleCov
       # or method nested there would be a phantom no loaded run can produce.
       def visit_if_node(node)
         verdict = folded_condition(node.predicate)
-        return visit_folded_arms(verdict, node.statements, node.subsequent) if verdict
+        return visit_folded_arms(node.predicate, verdict, node.statements, node.subsequent) if verdict
 
         emit_if_like(node, :if)
         super
@@ -50,7 +50,7 @@ module SimpleCov
 
       def visit_unless_node(node)
         verdict = folded_condition(node.predicate)
-        return visit_folded_arms(verdict, node.else_clause, node.statements) if verdict
+        return visit_folded_arms(node.predicate, verdict, node.else_clause, node.statements) if verdict
 
         emit_if_like(node, :unless)
         super
