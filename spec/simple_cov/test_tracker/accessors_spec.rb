@@ -6,6 +6,7 @@ RSpec.describe SimpleCov::TestTracker::Accessors do
   around do |example|
     example.run
   ensure
+    SimpleCov.test_tracker&.instance_variable_get(:@one_liners)&.stop
     SimpleCov.remove_instance_variable(:@test_tracker) if SimpleCov.instance_variable_defined?(:@test_tracker)
     SimpleCov.track_tests(false)
   end
@@ -68,6 +69,16 @@ RSpec.describe SimpleCov::TestTracker::Accessors do
       it "installs the framework hooks" do
         expect(SimpleCov::TestTracker).to have_received(:install_framework_hooks)
       end
+    end
+
+    it "watches the one-line methods of the files compiled from then on" do
+      tracker = instance_double(SimpleCov::TestTracker, watch_one_liners: nil)
+      allow(SimpleCov::TestTracker).to receive(:new).and_return(tracker)
+      SimpleCov.track_tests
+
+      SimpleCov.start_test_tracking
+
+      expect(tracker).to have_received(:watch_one_liners)
     end
 
     it "refuses to start tracking a run that cannot produce deltas" do

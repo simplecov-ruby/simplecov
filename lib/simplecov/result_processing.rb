@@ -170,7 +170,6 @@ module SimpleCov
       raw = UselessResultsRemover.call(Coverage.result)
       contexts = test_tracker&.recorded_map(closing: raw)
       adapted = ResultAdapter.call(raw)
-      adapted.each_value { |file| file.delete(:methods) } unless coverage_criterion_enabled?(:method)
       # `Result#to_hash` serializes coverage after filtering, so a file this
       # process loaded and then filtered out would otherwise be recorded as
       # tracked while absent from the stored coverage, and the merge would

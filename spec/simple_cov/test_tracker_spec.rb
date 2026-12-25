@@ -1085,6 +1085,40 @@ RSpec.describe SimpleCov::TestTracker do
     end
   end
 
+  describe "one-line methods", if: defined?(RubyVM::InstructionSequence) do
+    subject(:watching) { described_class.new(root_regex: /\A#{Regexp.escape(dir)}/).tap(&:watch_one_liners) }
+
+    let(:dir) { Dir.mktmpdir }
+    let(:path) { File.join(dir, "widget.rb") }
+    let(:peek) { {path => {lines: [1, 1, nil]}}.freeze }
+
+    before do
+      stub_const("TrackedWidget", Class.new)
+      File.write(path, "class TrackedWidget\n  def label = :widget\nend\n")
+      watching
+      allow(Coverage).to receive(:peek_result).and_return(peek)
+      load path
+    end
+
+    after do
+      watching.instance_variable_get(:@one_liners).stop
+      FileUtils.rm_rf(dir)
+    end
+
+    it "credits a test with a one-line method it called" do
+      watching.track("spec/widget_spec.rb:1") { TrackedWidget.new.label }
+
+      expect(watching.recorded_map(closing: peek).covering(path, 2)).to eq(["spec/widget_spec.rb:1"])
+    end
+
+    it "does not credit a test with a call made before it began" do
+      TrackedWidget.new.label
+      watching.track("spec/widget_spec.rb:1") { nil }
+
+      expect(watching.recorded_map(closing: peek).covering(path, 2)).to be_empty
+    end
+  end
+
   describe "#recorded_map" do
     context "with a snapshot it is given" do
       let(:closed_map) { tracker.recorded_map(closing: {lib_file => {lines: [1, 0]}}) }
@@ -1626,14 +1660,10 @@ RSpec.describe SimpleCov::TestTracker do
 
     let(:walker) { described_class.new(root_regex: /\A#{Regexp.escape("/app")}/) }
 
-    def lines(counts, methods: nil)
+    def lines(counts, one_liners: nil)
       coverage = {lines: counts}
-      coverage[:methods] = methods if methods
+      coverage[:one_liners] = one_liners if one_liners
       coverage
-    end
-
-    def method_at(line, receiver: Object, finish: line)
-      [receiver, :call, line, 2, finish, 20]
     end
 
     it "sets a bit for each line whose count grew, lowest line as the lowest bit" do
@@ -1643,79 +1673,56 @@ RSpec.describe SimpleCov::TestTracker do
       expect(delta.call(before, after)).to eq("/app/a.rb" => 0b1010)
     end
 
-    it "leaves out a file whose line and method counts did not grow" do
-      unchanged = {"/app/a.rb" => lines([1, 2, 3], methods: {method_at(2) => 1})}
+    it "leaves out a file whose line and one-liner counts did not grow" do
+      unchanged = {"/app/a.rb" => lines([1, 2, 3], one_liners: {2 => 1})}
 
       expect(delta.call(unchanged, unchanged)).to eq({})
     end
 
     it "sets the source line of a called one-line method whose line count stood still" do
-      before = {"/app/a.rb" => lines([1, 1, 1], methods: {method_at(3) => 0})}
-      after = {"/app/a.rb" => lines([1, 1, 1], methods: {method_at(3) => 1})}
+      before = {"/app/a.rb" => lines([1, 1, 1], one_liners: {3 => 1})}
+      after = {"/app/a.rb" => lines([1, 1, 1], one_liners: {3 => 2})}
 
       expect(delta.call(before, after)).to eq("/app/a.rb" => 0b100)
     end
 
-    it "detects method coverage after an empty snapshot" do
-      delta.call({}, {})
-      before = {"/app/a.rb" => lines([1, 1], methods: {method_at(2) => 0})}
-      after = {"/app/a.rb" => lines([1, 1], methods: {method_at(2) => 1})}
-
-      expect(delta.call(before, after)).to eq("/app/a.rb" => 0b10)
-    end
-
     it "attributes a one-line method first seen after it was called" do
       before = {"/app/a.rb" => lines([1, 1])}
-      after = {"/app/a.rb" => lines([1, 1], methods: {method_at(2) => 1})}
+      after = {"/app/a.rb" => lines([1, 1], one_liners: {2 => 1})}
 
       expect(delta.call(before, after)).to eq("/app/a.rb" => 0b10)
     end
 
     it "attributes a one-line method in a file first seen after it was called" do
-      after = {"/app/a.rb" => lines([1, 1], methods: {method_at(2) => 1})}
+      after = {"/app/a.rb" => lines([1, 1], one_liners: {2 => 1})}
 
       expect(delta.call({}, after)).to eq("/app/a.rb" => 0b11)
     end
 
     it "does not attribute a one-line method first seen but not called" do
       before = {"/app/a.rb" => lines([1, 1])}
-      after = {"/app/a.rb" => lines([1, 1], methods: {method_at(2) => 0})}
+      after = {"/app/a.rb" => lines([1, 1], one_liners: {2 => 0})}
 
       expect(delta.call(before, after)).to eq({})
     end
 
-    it "keeps a line claimed by both line and method counters" do
-      before = {"/app/a.rb" => lines([1, 0], methods: {method_at(2) => 0})}
-      after = {"/app/a.rb" => lines([1, 1], methods: {method_at(2) => 1})}
+    it "sets the line of a one-line method first called since the other counts of its file" do
+      before = {"/app/a.rb" => lines([1, 1, 1], one_liners: {2 => 1})}
+      after = {"/app/a.rb" => lines([1, 1, 1], one_liners: {2 => 1, 3 => 1})}
+
+      expect(delta.call(before, after)).to eq("/app/a.rb" => 0b100)
+    end
+
+    it "keeps a line claimed by both line and one-liner counters" do
+      before = {"/app/a.rb" => lines([1, 0])}
+      after = {"/app/a.rb" => lines([1, 1], one_liners: {2 => 1})}
 
       expect(delta.call(before, after)).to eq("/app/a.rb" => 0b10)
     end
 
-    it "does not guess which lines of a called multi-line method ran" do
-      before = {"/app/a.rb" => lines([1, 1, 1], methods: {method_at(2, finish: 3) => 0})}
-      after = {"/app/a.rb" => lines([1, 1, 1], methods: {method_at(2, finish: 3) => 1})}
-
-      expect(delta.call(before, after)).to eq({})
-    end
-
-    it "compares method counts by source location when Ruby rebuilds their keys" do
-      before = {"/app/a.rb" => lines([1, 1], methods: {method_at(2) => 1})}
-      after = {"/app/a.rb" => lines([1, 1], methods: {method_at(2, receiver: String) => 1})}
-
-      expect(delta.call(before, after)).to eq({})
-    end
-
-    it "sums methods that share one source location" do
-      before_methods = {method_at(2) => 1, method_at(2, receiver: String) => 1}
-      after_methods = {method_at(2, receiver: Array) => 2}
-
-      expect(delta.call({"/app/a.rb" => lines([1, 1], methods: before_methods)},
-        {"/app/a.rb" => lines([1, 1], methods: after_methods)})).to eq({})
-    end
-
     it "leaves out a one-line method whose call count fell" do
-      before = {"/app/a.rb" => lines([1, 1], methods: {method_at(2) => 2})}
-      after = {"/app/a.rb" => lines([1, 1], methods: {method_at(2) => 1})}
+      before = {"/app/a.rb" => lines([1, 1], one_liners: {2 => 2})}
+      after = {"/app/a.rb" => lines([1, 1], one_liners: {2 => 1})}
 
       expect(delta.call(before, after)).to eq({})
     end
@@ -1759,13 +1766,14 @@ RSpec.describe SimpleCov::TestTracker do
       expect(walker).not_to have_received(:grown_bitmap)
     end
 
-    it "does not aggregate the methods of a file nothing touched" do
-      unchanged = {"/app/a.rb" => lines([1, 2], methods: {method_at(2) => 1})}
-      allow(walker).to receive(:one_line_method_counts).and_call_original
+    it "does not sum the one-liner counts of a file nothing touched" do
+      counts = {2 => 1}
+      unchanged = {"/app/a.rb" => lines([1, 2], one_liners: counts)}
+      allow(counts).to receive(:sum).and_call_original
 
       walker.call(unchanged, unchanged)
 
-      expect(walker).not_to have_received(:one_line_method_counts)
+      expect(counts).not_to have_received(:sum)
     end
 
     it "walks the lines of a file a test touched" do

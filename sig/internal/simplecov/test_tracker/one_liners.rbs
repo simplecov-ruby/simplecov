@@ -1,0 +1,28 @@
+module SimpleCov
+  class TestTracker
+    class OneLiners
+      UNCALLED: Hash[Integer, Integer]
+
+      @root_regex: Regexp
+      @counts: Hash[String, Hash[Integer, Integer]]
+      @watches: Array[TracePoint]
+      @compiled: TracePoint?
+
+      def initialize: (root_regex: Regexp) -> void
+
+      def start: () -> void
+
+      def stop: () -> void
+
+      def add_to: (Hash[String, untyped] snapshot) -> Hash[String, untyped]
+
+      private
+
+      def watch: (RubyVM::InstructionSequence iseq) -> void
+
+      def called: (String path, Integer line) -> Integer
+
+      def each_unseen_one_liner: (RubyVM::InstructionSequence iseq) { (RubyVM::InstructionSequence, Integer) -> void } -> void
+    end
+  end
+end

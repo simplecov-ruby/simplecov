@@ -20,7 +20,6 @@ module SimpleCov
       # memoized, so the regex runs once per file the process ever loads rather
       # than once per file per test.
       def call(before, after, loading: false)
-        method_coverage = method_coverage?(after)
         changed = {} #: Hash[String, Integer]
         after.each do |path, file_coverage|
           in_root = @in_root.fetch(path) { @in_root[path] = @root_regex.match?(path) }
@@ -31,10 +30,10 @@ module SimpleCov
           next unless lines
 
           bitmap = line_delta(lines_in(before[path]), lines)
-          if method_coverage
-            bitmap |= method_delta(before.dig(path, :methods), file_coverage.fetch(:methods))
-          end
           bitmap = own_lines(path, bitmap, lines) unless before.key?(path)
+          if file_coverage.instance_of?(Hash)
+            bitmap |= one_liner_delta(before.dig(path, :one_liners) || OneLiners::UNCALLED, file_coverage.fetch(:one_liners, OneLiners::UNCALLED))
+          end
           changed[path] = bitmap unless bitmap.zero?
         end
         changed
@@ -62,34 +61,14 @@ module SimpleCov
         end
       end
 
-      def method_delta(before_methods, after_methods)
-        return 0 if same_methods?(before_methods, after_methods)
+      # The lines of the one-line methods called since `before`, as OneLiners
+      # counts them. Counts are copied only when a call changes them, so an
+      # untouched file's are the very same Hash.
+      def one_liner_delta(before_counts, after_counts)
+        return 0 if after_counts.equal?(before_counts)
 
-        before_counts = one_line_method_counts(before_methods)
-        one_line_method_counts(after_methods).sum do |line, count|
+        after_counts.sum do |line, count|
           (count > before_counts.fetch(line, 0)) ? 1 << (line - 1) : 0
-        end
-      end
-
-      # mutant:disable -- Hash#== avoids aggregates for unchanged files.
-      def same_methods?(before_methods, after_methods)
-        before_methods == after_methods
-      end
-
-      # mutant:disable -- Coverage criteria stay fixed while a tracker lives.
-      def method_coverage?(coverage)
-        if @method_coverage.nil? && (first = coverage.each_value.first)
-          @method_coverage = first.instance_of?(Hash) && first.key?(:methods)
-        end
-        @method_coverage || false
-      end
-
-      def one_line_method_counts(methods)
-        return {} unless methods
-
-        methods.each_with_object(Hash.new(0)) do |(location, count), totals|
-          start_line = location.fetch(2)
-          totals[start_line] += count if start_line.eql?(location.fetch(4))
         end
       end
 
