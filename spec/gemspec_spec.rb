@@ -33,17 +33,18 @@ RSpec.describe "gemspec sanity" do
 
   context "with another version of SimpleCov first on the load path" do
     let(:other_lib) { Dir.mktmpdir }
+    let(:script) { File.join(other_lib, "print_version.rb") }
 
     before do
       FileUtils.mkdir_p(File.join(other_lib, "simplecov"))
       File.write(File.join(other_lib, "simplecov/version.rb"), %(module SimpleCov\n  VERSION = "0.0.0"\nend\n))
+      File.write(script, "print Gem::Specification.load(#{File.expand_path("../simplecov.gemspec", __dir__).dump}).version")
     end
 
     after { FileUtils.rm_rf(other_lib) }
 
     it "keeps its own version" do
-      code = %(print Gem::Specification.load("simplecov.gemspec").version)
-      version, = Open3.capture2({"RUBYOPT" => nil}, RbConfig.ruby, "-I", other_lib, "-e", code)
+      version, = Open3.capture2({"BUNDLER_SETUP" => nil, "RUBYOPT" => nil}, RbConfig.ruby, "-I", other_lib, script)
 
       expect(version).to eq(SimpleCov::VERSION)
     end
