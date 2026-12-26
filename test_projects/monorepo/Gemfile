@@ -7,9 +7,7 @@ gem "extra", path: "extra"
 
 # when the tests are executed the project is in tmp/aruba/project
 # which is a different nesting from its usual place
-root = File.expand_path("../..", __dir__)
-unless File.exist?("#{root}/simplecov.gemspec")
-  root = File.expand_path("../../..", __dir__)
-end
+in_place_gemspec = File.expand_path("../../simplecov.gemspec", __dir__)
+simplecov_path = File.exist?(in_place_gemspec) ? "../.." : "../../.."
 
-gem "simplecov", path: root
+gem "simplecov", path: simplecov_path

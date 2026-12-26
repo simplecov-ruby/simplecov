@@ -18,6 +18,21 @@ updates:
       gems:
         update-types: [minor, patch]
         patterns: ["*"]
+  # The projects the specs run: one pull request for all of them
+  - package-ecosystem: bundler
+    directories:
+      - /test_projects/*
+      - /test_projects/rails/*
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-type: all
+    groups:
+      test-projects:
+        update-types: [minor, patch]
+        patterns: ["*"]
   - package-ecosystem: bun
     directory: /html_frontend
     schedule:
