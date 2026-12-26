@@ -2,8 +2,8 @@
   "private": true,
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
-    "@stryker-mutator/core": "^10.1.1",
-    "@types/bun": "^1.4.5",
+    "@stryker-mutator/core": "^10.2.0",
+    "@types/bun": "^1.5.0",
     "esbuild": "^0.28.2",
     "highlight.js": "^11.13.0",
     "oxlint": "^1.98.0",
