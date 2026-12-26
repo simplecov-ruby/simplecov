@@ -2,21 +2,16 @@
 
 $LOAD_PATH.push File.expand_path("lib", __dir__)
 
-# Why oh why oh what is this?
-# See spec/sandbox/minitest_basic_spec.rb, which sets the variable.
-# Basically to really reproduce #877 we needed a gemspec that doesn't
-# (indirectly) define a SimpleCov module... so this is the workaround.
-version =
-  if ENV["SIMPLECOV_NO_REQUIRE_VERSION"]
-    ENV["SIMPLECOV_NO_REQUIRE_VERSION"]
-  else
-    require "simplecov/version"
-    SimpleCov::VERSION
-  end
+# spec/sandbox/minitest_basic_spec.rb sets this variable. To reproduce #877 it
+# needs a gemspec that doesn't (indirectly) define a SimpleCov module.
+require "simplecov/version" unless ENV.key?("SIMPLECOV_NO_REQUIRE_VERSION")
 
 Gem::Specification.new do |gem|
   gem.name = "simplecov"
-  gem.version = version
+  # Keep the constant inside this assignment, and the assignment an if or a
+  # ternary. Dependabot evaluates the gemspec without lib/, and it replaces
+  # SimpleCov::VERSION only here and only in the forms it knows.
+  gem.version = ENV.key?("SIMPLECOV_NO_REQUIRE_VERSION") ? ENV["SIMPLECOV_NO_REQUIRE_VERSION"] : SimpleCov::VERSION
   gem.platform = Gem::Platform::RUBY
   gem.authors = [
     "Erik Berlin",
