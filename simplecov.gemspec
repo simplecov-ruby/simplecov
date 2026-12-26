@@ -1,10 +1,8 @@
 # frozen_string_literal: true
 
-$LOAD_PATH.push File.expand_path("lib", __dir__)
-
 # spec/sandbox/minitest_basic_spec.rb sets this variable. To reproduce #877 it
 # needs a gemspec that doesn't (indirectly) define a SimpleCov module.
-require "simplecov/version" unless ENV.key?("SIMPLECOV_NO_REQUIRE_VERSION")
+require_relative "lib/simplecov/version" unless ENV.key?("SIMPLECOV_NO_REQUIRE_VERSION")
 
 Gem::Specification.new do |gem|
   gem.name = "simplecov"
