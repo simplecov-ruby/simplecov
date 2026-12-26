@@ -2,6 +2,7 @@
 
 require "fileutils"
 require "open3"
+require "tmpdir"
 require "support/captured_runs"
 
 RSpec.describe "gemspec sanity" do
@@ -28,5 +29,23 @@ RSpec.describe "gemspec sanity" do
 
     expect(spec.runtime_dependencies.map { |dependency| [dependency.name, dependency.requirement.to_s] })
       .to eq([["prism", ">= 1.5, < 3"]])
+  end
+
+  context "with another version of SimpleCov first on the load path" do
+    let(:other_lib) { Dir.mktmpdir }
+
+    before do
+      FileUtils.mkdir_p(File.join(other_lib, "simplecov"))
+      File.write(File.join(other_lib, "simplecov/version.rb"), %(module SimpleCov\n  VERSION = "0.0.0"\nend\n))
+    end
+
+    after { FileUtils.rm_rf(other_lib) }
+
+    it "keeps its own version" do
+      code = %(print Gem::Specification.load("simplecov.gemspec").version)
+      version, = Open3.capture2({"RUBYOPT" => nil}, RbConfig.ruby, "-I", other_lib, "-e", code)
+
+      expect(version).to eq(SimpleCov::VERSION)
+    end
   end
 end
