@@ -9,33 +9,33 @@ GEM
   specs:
     ast (2.4.3)
     benchmark-ips (2.15.1)
-    bigdecimal (4.1.3)
-    bigdecimal (4.1.3-java)
+    bigdecimal (4.1.4)
+    bigdecimal (4.1.4-java)
     concurrent-ruby (1.3.8)
-    csv (3.3.7)
+    csv (3.4.0)
     diff-lcs (1.6.2)
     duel (0.4.0)
       fiddle (~> 1.1)
       prism (>= 1, < 3)
     duel-retained (0.4.0)
       duel (~> 0.4)
-    erb (6.0.7)
-    erb (6.0.7-java)
+    erb (6.1.0)
+    erb (6.1.0-java)
     ffi (1.17.4)
     ffi (1.17.4-java)
-    fiddle (1.1.8)
-    fileutils (1.8.1)
+    fiddle (1.1.9)
+    fileutils (1.8.2)
     hana (1.3.7)
-    io-console (0.9.5)
-    io-console (0.9.5-java)
+    io-console (0.9.6)
+    io-console (0.9.6-java)
     irb (1.19.0)
       pp (>= 0.6.0)
       prism (>= 1.3.0)
       rdoc (>= 4.0.0)
       reline (>= 0.4.2)
     jar-dependencies (0.6.2-java)
-    json (3.1.0)
-    json (3.1.0-java)
+    json (3.3.2)
+    json (3.3.2-java)
     json_schemer (2.5.0)
       bigdecimal
       hana (~> 1.3)
@@ -65,11 +65,11 @@ GEM
     parser (3.3.14.0)
       ast (~> 2.4.1)
       racc
-    power_assert (3.1.0)
+    power_assert (3.1.1)
     pp (0.6.4)
       prettyprint
     prettyprint (0.2.1)
-    prism (2.1.0)
+    prism (2.3.0)
     racc (1.8.1)
     racc (1.8.1-java)
     rainbow (3.1.1)
@@ -77,11 +77,11 @@ GEM
     rb-fsevent (0.11.2)
     rb-inotify (0.11.1)
       ffi (~> 1.0)
-    rbs (4.2.0)
+    rbs (4.3.0)
       logger
       prism (>= 1.6.0)
       tsort
-    rbs (4.2.0-java)
+    rbs (4.3.0-java)
       jar-dependencies (>= 0.1.7)
       logger
       prism (>= 1.6.0)
@@ -92,8 +92,8 @@ GEM
       rbs (>= 4.0.0)
       tsort
     regexp_parser (2.13.4)
-    reline (0.7.0)
-      io-console (~> 0.5)
+    reline (0.8.0)
+      io-console (~> 0.9)
     rspec (3.13.2)
       rspec-core (~> 3.13.0)
       rspec-expectations (~> 3.13.0)
@@ -118,7 +118,7 @@ GEM
       rubocop-ast (>= 1.49.0, < 2.0)
       ruby-progressbar (~> 1.7)
       unicode-display_width (>= 2.4.0, < 4.0)
-    rubocop-ast (1.53.0)
+    rubocop-ast (1.54.0)
       ast (~> 2.4)
       parser (>= 3.3.7.2)
       prism (>= 1.7)
@@ -151,7 +151,7 @@ GEM
     ruby-progressbar (1.13.0)
     securerandom (0.4.1)
     simpleidn (0.3.0)
-    sorbet-runtime (0.6.13715)
+    sorbet-runtime (0.6.13817)
     stackprof (0.2.28)
     standard (1.57.0)
       language_server-protocol (~> 3.17.0.2)
@@ -171,7 +171,7 @@ GEM
       rubocop-factory_bot (~> 2.27)
       rubocop-rspec (~> 3.9)
       rubocop-rspec_rails (~> 2.31)
-    steep (2.1.0)
+    steep (2.2.0)
       concurrent-ruby (>= 1.1.10)
       csv (>= 3.0.9)
       fileutils (>= 1.1.0)
@@ -182,16 +182,16 @@ GEM
       parser (>= 3.2)
       prism (>= 0.25.0)
       rainbow (>= 2.2.2, < 4.0)
-      rbs (~> 4.2)
+      rbs (~> 4.3)
       securerandom (>= 0.1)
       strscan (>= 1.0.0)
       terminal-table (>= 2, < 5)
       uri (>= 0.12.0)
-    strscan (3.1.8)
-    strscan (3.1.8-java)
-    terminal-table (4.0.0)
+    strscan (3.2.1)
+    strscan (3.2.1-java)
+    terminal-table (4.1.0)
       unicode-display_width (>= 1.1.1, < 4)
-    test-unit (3.7.8)
+    test-unit (3.8.0)
       power_assert
     tsort (0.2.0)
     unicode-display_width (3.3.0)
@@ -201,7 +201,7 @@ GEM
       diff-lcs (>= 1.6, < 3)
       parser (>= 3.3.0)
       prism (>= 1.5.1)
-    uri (1.1.2)
+    uri (1.1.4)
 
 PLATFORMS
   java
@@ -218,7 +218,7 @@ DEPENDENCIES
   mutant-rspec
   parallel_tests
   rake
-  rbs (~> 4.0)
+  rbs (~> 4.3)
   rspec
   rubocop
   rubocop-minitest
@@ -230,7 +230,7 @@ DEPENDENCIES
   standard (>= 1.35.1)
   standard-performance
   standard-rspec
-  steep (~> 2.0)
+  steep (~> 2.2)
   test-unit
 
 BUNDLED WITH
