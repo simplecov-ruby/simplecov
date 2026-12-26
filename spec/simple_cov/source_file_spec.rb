@@ -1899,6 +1899,14 @@ RSpec.describe SimpleCov::SourceFile do
       expect(source_file.line(2).source).to eq "class Foo\n"
     end
 
+    it "answers nil for line zero instead of returning the last line" do
+      expect(source_file.line(0)).to be_nil
+    end
+
+    it "answers nil for negative line numbers instead of counting backwards" do
+      expect(source_file.line(-1)).to be_nil
+    end
+
     it "answers nil past the last line rather than raising" do
       expect(source_file.line(17)).to be_nil
     end

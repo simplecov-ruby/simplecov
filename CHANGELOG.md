@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `SimpleCov::SourceFile#line` returns `nil` for zero and negative line numbers instead of returning lines from the end of the file.
+
 ## [1.4.0] - 2026-12-25
 
 ### Added
