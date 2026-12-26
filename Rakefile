@@ -13,7 +13,10 @@ desc "Build the gem and push the version tag (CI publishes on the tag push)"
 # RubyGems via trusted publishing (no API key, no OTP). Dropping the local
 # `release:rubygem_push` step is what keeps the OTP prompt away.
 # See https://github.com/simplecov-ruby/simplecov/issues/171
-task release: %w[build release:guard_clean release:source_control_push]
+#
+# It updates the locked dependencies first, and stops if that changed anything,
+# so an update is committed and tested before it is released.
+task release: %w[release:dependencies build release:guard_clean release:source_control_push]
 
 desc "Set permissions on all files so they are compatible with both user-local and system-wide installs"
 task :fix_permissions do
@@ -96,6 +99,31 @@ task :man do
 end
 
 namespace :release do
+  desc "Update the locked gems and frontend packages, and stop if any changed (SKIP_DEPENDENCIES=1 skips it)"
+  # Versions less than a week old are left out, like Dependabot's cooldown in
+  # .github/dependabot.yml: the Push Gem workflow installs what is locked here
+  # in a job that can publish the gem.
+  task :dependencies do
+    next warn("Skipping the dependency check") if ENV["SKIP_DEPENDENCIES"]
+
+    cooldown_days = 7
+    Bundler.with_unbundled_env { sh "bundle", "update", "--all", "--cooldown", cooldown_days.to_s }
+    Dir.chdir(File.expand_path("html_frontend", __dir__)) do
+      minimum_age = "--minimum-release-age=#{cooldown_days * 24 * 60 * 60}"
+      sh "bun", "update", minimum_age
+      # bun update leaves the old version ranges in bun.lock, and this corrects them
+      sh "bun", "install", minimum_age
+    end
+
+    locked = %w[Gemfile.lock html_frontend/bun.lock html_frontend/package.json]
+    changed, = Open3.capture2("git", "status", "--porcelain", "--", *locked, chdir: __dir__)
+    abort "Commit these updates and let CI pass before releasing:\n#{changed}" unless changed.empty?
+
+    # bun update leaves indirect packages as they are, even ones with known
+    # flaws. Deleting bun.lock and running bun install brings those up to date.
+    Dir.chdir(File.expand_path("html_frontend", __dir__)) { sh "bun", "audit", "--audit-level=high" }
+  end
+
   desc "Print one release's CHANGELOG.md section as GitHub Release notes (VERSION defaults to the gem's)"
   task :notes, [:version] do |_task, args|
     require_relative "tasks/release_notes"
