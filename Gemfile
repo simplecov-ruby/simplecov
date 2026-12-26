@@ -30,8 +30,8 @@ group :development do
     gem "mutant", require: false
     gem "mutant-rspec", require: false
 
-    gem "rbs", "~> 4.0"
-    gem "steep", "~> 2.0", require: false
+    gem "rbs", "~> 4.3"
+    gem "steep", "~> 2.2", require: false
   end
 
   gem "rubocop"
