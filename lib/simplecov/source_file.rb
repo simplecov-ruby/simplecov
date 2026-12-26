@@ -70,7 +70,7 @@ module SimpleCov
 
     # Answers nil for a number this file has no line for.
     def line(number)
-      lines.at(number - 1)
+      lines.at(number - 1) if number.positive?
     end
 
     # Nil if the criterion was not measured.
