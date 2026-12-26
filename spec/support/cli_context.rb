@@ -9,6 +9,16 @@ RSpec.shared_context "a CLI" do
   let(:stdout) { StringIO.new }
   let(:stderr) { StringIO.new }
 
+  # A command loads the project's `.simplecov` for one setting, and leaves
+  # whatever else that file set in place.
+  around do |example|
+    settings = %i[@baseline_file @coverage_dir @global_files @production_coverage]
+      .to_h { |name| [name, SimpleCov.instance_variable_get(name)] }
+    example.run
+  ensure
+    settings.each { |name, value| SimpleCov.instance_variable_set(name, value) }
+  end
+
   def run(*argv)
     described_class.run(argv, stdout: stdout, stderr: stderr)
   end
