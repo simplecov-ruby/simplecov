@@ -80,6 +80,13 @@ jobs:
             types=version-update:semver-minor
           fi
         fi
+        # Dependabot cuts its commit message off at 64 KiB, so a large update of the test projects has no update-type.
+        # dependabot.yml lets only minor and patch updates into that group.
+        branch=$(gh pr view "$pr" --json headRefName --jq .headRefName)
+        if [ -z "$types" ] && [[ "$branch" =~ ^dependabot/bundler/test_projects/.+/test-projects-[0-9a-f]+$ ]]; then
+          echo "The commit message has no update types, but the test-projects group has only minor and patch updates"
+          types=version-update:semver-minor
+        fi
         echo "Update types: ${types:-none}"
         if [ -z "$types" ] || grep -qvE '^version-update:semver-(patch|minor)$' <<< "$types"; then
           echo "::notice::Not merging: this is a major or unknown update, so it needs a person to merge it"
