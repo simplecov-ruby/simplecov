@@ -54,6 +54,12 @@ RSpec.describe MutantShard do
       )
     end
 
+    it "reads them when mutant puts the number of mutations before each" do
+      stub_mutant("Subjects in environment: 2\nMutations in environment: 123\n  3 SimpleCov::Foo#bar\n120 SimpleCov.baz\n")
+
+      expect(described_class.subjects_since("main")).to eq(["SimpleCov::Foo#bar", "SimpleCov.baz"])
+    end
+
     it "drops the summary line mutant ends the listing with" do
       stub_mutant("SimpleCov::Foo#bar\nSubjects in environment: 1\n")
 
