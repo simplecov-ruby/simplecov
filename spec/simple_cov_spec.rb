@@ -2691,6 +2691,14 @@ RSpec.describe SimpleCov, mutant_expression: ["SimpleCov*", "SimpleCov::Configur
       expect(Coverage).to have_received(:start).with({lines: true})
     end
 
+    it "passes the criteria to Coverage.start as keywords" do
+      allow(Coverage).to receive(:start).with(lines: true)
+
+      described_class.send :start_coverage_measurement
+
+      expect(Coverage).to have_received(:start)
+    end
+
     it "starts coverage with lines and branches if branches is activated" do
       allow(Coverage).to receive(:start)
       described_class.enable_coverage :branch
