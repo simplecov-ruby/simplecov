@@ -11,13 +11,15 @@ require "open3"
 module MutantShard
   extend self
 
+  # Mutant 0.17 lists bare names. Later versions put the number of mutations
+  # before each name.
+  LISTED_SUBJECT = /\A *(?:\d+ )?(SimpleCov\S*)$/
+
   def subjects_since(ref)
     output, status = Open3.capture2("bundle", "exec", "mutant", "environment", "subject", "list", "--since", ref)
     raise "mutant could not list the subjects touched since #{ref}" unless status.success?
 
-    # A subject name never contains a space, which is what tells it apart from
-    # the "Subjects in environment: N" line mutant ends the listing with.
-    output.lines.map(&:chomp).select { |line| line.start_with?("SimpleCov") && !line.include?(" ") }
+    output.lines.filter_map { |line| line[LISTED_SUBJECT, 1] }
   end
 
   # Round robin rather than contiguous slices. Mutant lists subjects sorted, so
