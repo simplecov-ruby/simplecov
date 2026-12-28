@@ -191,6 +191,29 @@ a bare test file path in `contexts`, beside ids pointing into the same file, is 
 }
 ```
 
+#### Context ids
+
+The strings in `contexts` are part of the contract too. A tool that matches them against its own list of tests has to
+expect every form below. Paths are relative to `meta.root`, or absolute for a file outside it.
+
+| Recorded | Form | Example |
+| --- | --- | --- |
+| RSpec example | `path:line` | `spec/user_spec.rb:42` |
+| RSpec example that shares its line, or a shared example | `path[rspec id]` | `spec/user_spec.rb[1:2:1]` |
+| Minitest test | `path:line` | `test/user_test.rb:17` |
+| Minitest test that shares its line | `path:line[Class#method]` | `test/user_test.rb:21[UserTest#test_admin]` |
+| Minitest test without a source location | `Class#method` | `UserTest#test_sourceless` |
+| Test file | `path` | `spec/user_spec.rb` |
+
+- An RSpec shared example is recorded under the spec file that includes it, never the file that defines it.
+- A bare test file path is what that file ran outside its tests: its loading, and under RSpec its groups'
+  `before(:all)` hooks. Any test in the file may depend on that, so a tool that selects tests should take the path to
+  mean all of them. Under `track_tests granularity: :file` it is the only form, and stands for the tests as well.
+- An id passed to `SimpleCov.track_test` is recorded as given, except that `granularity: :file` cuts what follows the
+  path in the forms above.
+
+A new form, or a change to when one of these is used, ships as a new schema version and is listed in the changelog.
+
 ### Build on `coverage.json`, not `.resultset.json`
 
 `coverage.json` is the public API for tools built on SimpleCov. It carries the versioned schema described above, and

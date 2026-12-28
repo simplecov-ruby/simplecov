@@ -406,13 +406,14 @@ result.contexts.covering("lib/simplecov/result.rb", 42)
 
 The data layer speaks of contexts rather than tests because the mechanism is general (coverage.py calls the same
 idea dynamic contexts, and a future Coverage library feature would likely use the same word). Under `track_tests`
-every context is one test. `covering` accepts absolute or project-relative paths and answers with the sorted ids,
+a context is one test, or what a test file ran outside its tests. `covering` accepts absolute or project-relative paths and answers with the sorted ids,
 and `contexts` lists every recorded id, including tests whose runs covered nothing new.
 
 The map also flows into `coverage.json`, the JSON formatter's schema'd public artifact, as a document-level
 `contexts` array of ids plus per-file hex bitmaps of the lines each context executed. That is the durable form
 downstream tools should build on (the resultset is an internal cache). See
-[the coverage.json schema](Formatters.md#json-schema-for-coveragejson), version 1.1.
+[the coverage.json schema](Formatters.md#json-schema-for-coveragejson), and [Context ids](Formatters.md#context-ids)
+for every form an id can take.
 
 Code that runs while no test is being recorded, such as booting the app or suite-level setup (RSpec's
 `before(:suite)`), belongs to no test. What a test file runs while it loads, before any of its tests (its `describe`
