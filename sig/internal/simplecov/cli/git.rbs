@@ -1,7 +1,7 @@
 module SimpleCov
   module CLI
     module Git
-      def self?.capture: (*String argv) -> [String?, String, bool]
+      def self?.capture: (*String argv) -> [String?, String, bool?]
 
       def self?.toplevel: () -> String?
 

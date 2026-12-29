@@ -29,7 +29,7 @@ module SimpleCov
 
     def self?.read_payload: (IO reader) -> untyped
 
-    def self?.succeeded?: (Integer pid) -> bool
+    def self?.succeeded?: (Integer pid) -> bool?
 
     def self?.warn_about_failed_workers: (Integer failed, Integer total) -> nil
 

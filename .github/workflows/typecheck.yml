@@ -25,6 +25,9 @@ jobs:
           ruby-version: ruby
           bundler-cache: true
 
+      - run: bundle exec rake rbs steep
+        working-directory: ${{ github.workspace }}
+
       - run: bun install --frozen-lockfile
 
       - run: bun run typecheck
