@@ -6,7 +6,7 @@
     "@types/bun": "^1.5.0",
     "esbuild": "^0.28.2",
     "highlight.js": "^11.13.0",
-    "oxlint": "^1.98.0",
+    "oxlint": "^1.99.0",
     "typescript": "^7.1.2"
   },
   "scripts": {
