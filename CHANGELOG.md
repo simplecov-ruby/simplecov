@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `SimpleCov::SourceFile#line` returns `nil` for zero and negative line numbers instead of returning lines from the end of the file.
+- A `.history.json` whose JSON is not an object, or whose `simplecov_history` envelope is not an object, is treated as an invalid history (empty, with a warning) instead of raising `TypeError`/`NoMethodError` from `Hash#dig`.
 
 ## [1.4.0] - 2026-12-25
 

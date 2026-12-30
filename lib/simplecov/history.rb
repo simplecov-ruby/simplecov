@@ -40,7 +40,9 @@ module SimpleCov
         content = File.read(history_path)
         return [] if content.match?(/\A\s*\z/)
 
-        entries = JSON.parse(content).dig(ENVELOPE, "entries")
+        parsed = JSON.parse(content)
+        envelope = parsed[ENVELOPE] if parsed.instance_of?(Hash)
+        entries = envelope["entries"] if envelope.instance_of?(Hash)
         entries.instance_of?(Array) ? entries : invalid_history
       rescue JSON::ParserError
         invalid_history

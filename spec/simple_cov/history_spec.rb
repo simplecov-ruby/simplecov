@@ -214,6 +214,18 @@ RSpec.describe SimpleCov::History do
 
       expect(capture_stderr { described_class.read }).to include(".history.json")
     end
+
+    it "answers an empty history for JSON that is not an object" do
+      File.write(described_class.history_path, JSON.dump([]))
+
+      expect(without_stderr { described_class.read }).to eq([])
+    end
+
+    it "warns about a history envelope that is not an object" do
+      File.write(described_class.history_path, JSON.dump("simplecov_history" => []))
+
+      expect(capture_stderr { described_class.read }).to include(".history.json")
+    end
   end
 
   describe ".entries_with" do
