@@ -8,8 +8,8 @@ GEM
   remote: https://rubygems.org/
   specs:
     diff-lcs (1.6.2)
-    parallel (2.3.0)
-    parallel_tests (5.9.0)
+    parallel (2.3.1)
+    parallel_tests (5.10.0)
       parallel
     prism (2.3.0)
     prism (2.3.0-arm64-darwin)
@@ -39,8 +39,8 @@ DEPENDENCIES
 CHECKSUMS
   bundler (4.0.19) sha256=b48056e4c77fb3853cc47775b5447ede44aaa4f53c32f168014ab4fe86587d47
   diff-lcs (1.6.2) sha256=9ae0d2cba7d4df3075fe8cd8602a8604993efc0dfa934cff568969efb1909962
-  parallel (2.3.0) sha256=f75a3e904101ce6a1ccb6b8dc800cbafd42166d83330192438dcf29395167a6f
-  parallel_tests (5.9.0) sha256=593169873cfeefe54f233103238cb3b078320e6eac0155d0f1107b39233f98f8
+  parallel (2.3.1) sha256=3cec4d2f5dadff562e50599f1f36cab8742e14c346bfc6404fbf645369532bca
+  parallel_tests (5.10.0) sha256=a5e50f3866b083bb4e5ab08f0876c9365211ea8e9bd7a7b5369399d33eb1e63b
   prism (2.3.0) sha256=1a12f07cfc8627ae13036759d3b02347752badaadd596a2e98b88d12f38d3ad3
   prism (2.3.0-arm64-darwin) sha256=eb3e9d3553ab777df9551da6f98490b5235f3823ad42dc8704a58c007bd32c04
   rspec (3.13.2) sha256=206284a08ad798e61f86d7ca3e376718d52c0bc944626b2349266f239f820587
